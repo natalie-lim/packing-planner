@@ -1,4 +1,5 @@
 import * as Device from "expo-device";
+import { router } from "expo-router";
 import { Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -38,10 +39,10 @@ export default function HomeScreen() {
         </View>
 
         <Pressable
-          className="rounded-lg bg-[#3b6f58] px-8 py-3 active:opacity-80"
-          onPress={() => {}}
+          className="rounded-lg bg-[#3b6f58] px-6 py-3 active:opacity-80"
+          onPress={() => router.navigate("/screens/pack")}
         >
-          <Text className="text-center font-semibold text-[#d3e6d8]">
+          <Text className="text-center text-xl font-semibold text-[#d3e6d8]">
             Get started
           </Text>
         </Pressable>
