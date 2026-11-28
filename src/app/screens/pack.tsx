@@ -101,7 +101,7 @@ export default function PackScreen() {
 
         <Pressable
           className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/dayplan")}
+          onPress={() => router.navigate("/screens/airport")}
         >
           <Text className="text-xl font-bold text-white">
             Auto-pack & rehearse
