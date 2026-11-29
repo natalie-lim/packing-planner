@@ -2,14 +2,14 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const TOTAL = 7.8;
-const LIMIT = 7;
+const TOTAL = 17.2;
+const LIMIT = 15.4;
 const OVER = +(TOTAL - LIMIT).toFixed(1);
 
 const HEAVIEST = [
-  { name: "Clothes ×6", kg: "2.4 kg" },
-  { name: "Shoes ×2", kg: "1.6 kg" },
-  { name: "Laptop", kg: "1.4 kg" },
+  { name: "Clothes ×6", weight: "5.3 lb" },
+  { name: "Shoes ×2", weight: "3.5 lb" },
+  { name: "Laptop", weight: "3.1 lb" },
 ];
 
 export default function WeightScreen() {
@@ -52,7 +52,7 @@ export default function WeightScreen() {
               Example values
             </Text>
           </View>
-          <Text className="text-7xl font-bold text-[#1a3d32]">{TOTAL} kg</Text>
+          <Text className="text-7xl font-bold text-[#1a3d32]">{TOTAL} lb</Text>
           <View className="h-3 flex-row overflow-hidden rounded-full">
             <View className="bg-[#84ae91]" style={{ width: `${withinPct}%` }} />
             <View className="flex-1 bg-[#bf8f3a]" />
@@ -60,7 +60,7 @@ export default function WeightScreen() {
           <View className="flex-row justify-between">
             <Text className="text-base text-[#8a6a3c]">0</Text>
             <Text className="text-base font-bold text-[#8a5a1c]">
-              {OVER} kg over {LIMIT} kg
+              {OVER} lb over {LIMIT} lb
             </Text>
           </View>
         </View>
@@ -74,7 +74,7 @@ export default function WeightScreen() {
               Shoes — extra pair
             </Text>
             <Text className="text-lg font-semibold text-[#2a7f5f]">
-              −0.8 kg
+              −1.8 lb
             </Text>
           </View>
           <Text className="text-base text-[#6b8577]">
@@ -94,7 +94,7 @@ export default function WeightScreen() {
               }`}
             >
               <Text className="text-lg text-[#1a3d32]">{h.name}</Text>
-              <Text className="text-lg text-[#6b8577]">{h.kg}</Text>
+              <Text className="text-lg text-[#6b8577]">{h.weight}</Text>
             </View>
           ))}
         </View>

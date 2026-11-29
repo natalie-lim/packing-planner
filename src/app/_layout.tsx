@@ -32,7 +32,7 @@ export default function RootLayout() {
   const redirect = !ready
     ? null
     : user && isAuthPage
-      ? "/screens/pack"
+      ? "/screens/trips"
       : !user && section === "screens" && !isAuthPage
         ? "/screens"
         : null;
@@ -44,6 +44,14 @@ export default function RootLayout() {
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" options={{ animation: "slide_from_left" }} />
+        {/* Bottom-nav tabs switch instantly instead of sliding. */}
+        {["trips", "pack", "dayplan", "airport"].map((name) => (
+          <Stack.Screen
+            key={name}
+            name={`screens/${name}`}
+            options={{ animation: "none" }}
+          />
+        ))}
       </Stack>
       {redirect && <Redirect href={redirect} />}
     </ThemeProvider>

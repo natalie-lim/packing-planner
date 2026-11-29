@@ -6,7 +6,13 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  deleteField,
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+} from "firebase/firestore";
 
 import { auth, db } from "@/lib/firebase";
 
@@ -14,7 +20,8 @@ import { auth, db } from "@/lib/firebase";
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(
-      () => reject({ code: "unavailable", message: "Firestore write timed out" }),
+      () =>
+        reject({ code: "unavailable", message: "Firestore write timed out" }),
       ms,
     );
     p.then(
@@ -24,12 +31,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** Writes users/{uid} { name, createdAt }. */
-async function createProfile(user: User, name: string) {
+/** Writes users/{uid} { displayName, email, createdAt }. */
+async function createProfile(user: User, displayName: string) {
   try {
     await withTimeout(
       setDoc(doc(db, "users", user.uid), {
-        name: name.trim(),
+        displayName: displayName.trim(),
+        email: user.email ?? "",
         createdAt: serverTimestamp(),
       }),
       10000,
@@ -42,26 +50,55 @@ async function createProfile(user: User, name: string) {
 
 /** Backfills users/{uid} for accounts that don't have one yet. */
 export async function ensureProfile(user: User) {
-  const snap = await getDoc(doc(db, "users", user.uid));
+  const profileRef = doc(db, "users", user.uid);
+  const snap = await getDoc(profileRef);
   if (!snap.exists()) {
     await createProfile(
       user,
       user.displayName ?? user.email?.split("@")[0] ?? "",
     );
+    return;
   }
+
+  const existing = snap.data();
+  const displayName =
+    user.displayName ??
+    existing.displayName ??
+    existing.name ??
+    user.email?.split("@")[0] ??
+    "";
+  await setDoc(
+    profileRef,
+    {
+      displayName,
+      email: user.email ?? existing.email ?? "",
+      name: deleteField(),
+    },
+    { merge: true },
+  );
 }
 
-export async function signUp(name: string, email: string, password: string) {
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  await createProfile(cred.user, name);
-  updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
+export async function signUp(
+  displayName: string,
+  email: string,
+  password: string,
+) {
+  const cred = await createUserWithEmailAndPassword(
+    auth,
+    email.trim(),
+    password,
+  );
+  await updateProfile(cred.user, { displayName: displayName.trim() });
+  await createProfile(cred.user, displayName);
   return cred.user;
 }
 
 export async function logIn(email: string, password: string) {
   const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
   // Backfills the profile for accounts created before it was being saved.
-  ensureProfile(cred.user).catch((e) => console.error('ensureProfile failed', e));
+  ensureProfile(cred.user).catch((e) =>
+    console.error("ensureProfile failed", e),
+  );
   return cred.user;
 }
 

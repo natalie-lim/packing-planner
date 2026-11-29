@@ -1,22 +1,91 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const LAYERS = [
-  { n: 3, label: "Clothes ×6", pos: "top", bg: "bg-[#cce6d3]" },
-  { n: 2, label: "Shoes ×2", pos: "middle", bg: "bg-[#84ae91]" },
-  { n: 1, label: "Toiletries, Laptop", pos: "bottom", bg: "bg-[#f5dfb3]" },
-];
-
-const UNPACKED = ["Charger", "Pajamas", "Passport"];
-
-const TABS = [
-  { label: "Pack", href: null },
-  { label: "Plan", href: "/screens/dayplan" },
-  { label: "Check", href: "/screens/airport" },
-] as const;
+import { ensureUser } from "@/lib/firebase";
+import { subscribeItems, type PackedItem } from "@/services/items";
+import {
+  getOrCreateCurrentTripId,
+  subscribeTrip,
+  type Trip,
+} from "@/services/trips";
+import { Layers, type ItemForLayers } from "../components/layers";
+import { Nav } from "../components/nav";
 
 export default function PackScreen() {
+  const params = useLocalSearchParams<{ tripId?: string }>();
+  const [uid, setUid] = useState<string | null>(null);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [storedItems, setStoredItems] = useState<PackedItem[]>([]);
+  const [loadingItems, setLoadingItems] = useState(true);
+  const [itemsError, setItemsError] = useState<string | null>(null);
+  const tripId = params.tripId;
+
+  // No tripId in the URL (e.g. right after login): open the latest trip.
+  useEffect(() => {
+    let cancelled = false;
+    ensureUser()
+      .then(async (nextUid) => {
+        if (cancelled) return;
+        setUid(nextUid);
+        if (!tripId) {
+          const id = await getOrCreateCurrentTripId(nextUid);
+          if (!cancelled) router.setParams({ tripId: id });
+        }
+      })
+      .catch((error: Error) => {
+        if (cancelled) return;
+        setItemsError(error.message);
+        setLoadingItems(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId]);
+
+  useEffect(() => {
+    if (!uid || !tripId) return;
+    const onError = (error: Error) => {
+      setItemsError(error.message);
+      setLoadingItems(false);
+    };
+    const unsubTrip = subscribeTrip(uid, tripId, setTrip, onError);
+    const unsubItems = subscribeItems(
+      uid,
+      tripId,
+      (nextItems) => {
+        setStoredItems(nextItems);
+        setLoadingItems(false);
+        setItemsError(null);
+      },
+      onError,
+    );
+    return () => {
+      unsubTrip();
+      unsubItems();
+    };
+  }, [uid, tripId]);
+
+  const items: ItemForLayers[] = storedItems.map((item) => ({
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    quantity: item.quantity,
+    flags: item.flags,
+    placement: item.placement ?? null,
+  }));
+  const unpackedItems = items.filter((item) => item.placement === null);
+  const totalWeightLb = storedItems.reduce(
+    (total, item) => total + item.weightLbsEach * item.quantity,
+    0,
+  );
+  const weightLimitLb = trip?.weightLimitLbs ?? 0;
+  const weightPercent =
+    weightLimitLb > 0
+      ? Math.min(100, (totalWeightLb / weightLimitLb) * 100)
+      : 0;
+
   return (
     <SafeAreaView className="flex-1 bg-[#f4f6f3]" edges={["top", "bottom"]}>
       <ScrollView
@@ -28,48 +97,46 @@ export default function PackScreen() {
             Packing planner
           </Text>
           <Text className="mt-2 text-base text-[#6b8577]">
-            Your trip · 3 days
+            {trip
+              ? `${trip.name} · ${trip.numDays} ${trip.numDays === 1 ? "day" : "days"}`
+              : "Loading trip…"}
           </Text>
           <Text className="text-5xl font-bold text-[#1a3d32]">Pack</Text>
         </View>
 
         <View className="h-px bg-[#dde3dd]" />
 
-        <View className="flex-row items-baseline justify-between">
-          <Text className="text-xl font-bold text-[#1a3d32]">
-            Suitcase layers
-          </Text>
-          <Text className="text-sm text-[#6b8577]">top → bottom</Text>
-        </View>
-
-        <View className="gap-3 rounded-[28px] bg-[#1a3d32] p-5">
-          {LAYERS.map((l) => (
-            <View
-              key={l.n}
-              className={`h-16 flex-row items-center justify-between rounded-xl px-4 ${l.bg}`}
-            >
-              <Text className="text-lg font-bold text-[#1a3d32]">
-                {l.n} · {l.label}
-              </Text>
-              <Text className="w-20 text-sm text-[#1a3d32]">{l.pos}</Text>
-            </View>
-          ))}
-          <View className="h-16 flex-row items-center justify-between rounded-xl bg-[#355c49] px-4">
-            <Text className="text-lg text-[#cce6d3]">Front pocket — empty</Text>
-            <Text className="w-20 text-sm text-[#cce6d3]">outside</Text>
-          </View>
-        </View>
+        {trip && <Layers trip={trip} items={items} />}
 
         <Text className="text-xl font-bold text-[#1a3d32]">Not packed yet</Text>
         <View className="rounded-xl bg-white px-5 py-4">
           <Text className="text-lg text-[#5b7568]">
-            {UNPACKED.join("  ·  ")}
+            {loadingItems
+              ? "Loading items…"
+              : itemsError
+                ? itemsError
+                : unpackedItems.length > 0
+                  ? unpackedItems
+                      .map((item) =>
+                        item.quantity > 1
+                          ? `${item.name} ×${item.quantity}`
+                          : item.name,
+                      )
+                      .join("  ·  ")
+                  : "No unpacked items"}
           </Text>
         </View>
 
         <Pressable
           className="gap-2 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/takephoto")}
+          disabled={!tripId}
+          onPress={() =>
+            tripId &&
+            router.navigate({
+              pathname: "/screens/takephoto",
+              params: { tripId },
+            })
+          }
         >
           <Text className="text-xl font-bold text-[#1a3d32]">
             + Add items from a photo
@@ -80,7 +147,14 @@ export default function PackScreen() {
           </Text>
           <Pressable
             className="active:opacity-70"
-            onPress={() => router.push("/screens/confirmitem")}
+            disabled={!tripId}
+            onPress={() =>
+              tripId &&
+              router.push({
+                pathname: "/screens/confirmitem",
+                params: { tripId },
+              })
+            }
           >
             <Text className="text-lg text-[#1a7259] underline">
               Or enter item details
@@ -96,12 +170,17 @@ export default function PackScreen() {
           <View className="flex-row items-center">
             <Text className="text-base text-[#1a3d32]">Weight</Text>
             <Text className="ml-4 flex-1 text-xs font-semibold uppercase tracking-[1px] text-[#6b8577]">
-              Example estimate
+              Live item total
             </Text>
-            <Text className="text-base text-[#1a3d32]">7.8 / 7 kg</Text>
+            <Text className="text-base text-[#1a3d32]">
+              {totalWeightLb.toFixed(1)} / {weightLimitLb} lb
+            </Text>
           </View>
           <View className="h-2 overflow-hidden rounded-full bg-[#eee]">
-            <View className="h-full w-full rounded-full bg-[#bf8f3a]" />
+            <View
+              className="h-full rounded-full bg-[#bf8f3a]"
+              style={{ width: `${weightPercent}%` }}
+            />
           </View>
         </View>
 
@@ -115,25 +194,7 @@ export default function PackScreen() {
         </Pressable>
       </ScrollView>
 
-      <View className="flex-row items-center justify-around border-t border-[#dde3dd] bg-[#f4f6f3] px-4 py-3">
-        {TABS.map((t) => {
-          const active = t.href === null;
-          return (
-            <Pressable
-              key={t.label}
-              disabled={active}
-              onPress={() => t.href && router.navigate(t.href)}
-              className={`rounded-full px-8 py-4 ${active ? "bg-[#dfece3]" : ""}`}
-            >
-              <Text
-                className={`text-lg ${active ? "font-bold text-[#1a3d32]" : "text-[#6b8577]"}`}
-              >
-                {t.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Nav active="pack" tripId={tripId} />
     </SafeAreaView>
   );
 }

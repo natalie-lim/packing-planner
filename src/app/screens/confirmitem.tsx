@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ensureUser } from "@/lib/firebase";
 import { addItem } from "@/services/items";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
@@ -10,31 +11,42 @@ const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
 export default function ConfirmItemScreen() {
   // Prefilled from the photo analysis (see takephoto.tsx); blank when entering manually.
   const params = useLocalSearchParams<{
+    tripId: string;
     name?: string;
     size?: string;
     quantity?: string;
-    weightKg?: string;
+    weightLbsEach?: string;
   }>();
   const [item, setItem] = useState(params.name ?? "");
   const [size, setSize] = useState(params.size ?? "M");
   const [sizeOpen, setSizeOpen] = useState(false);
   const [qty, setQty] = useState(Math.max(1, Number(params.quantity) || 1));
-  const [weight, setWeight] = useState(params.weightKg ?? "0.20");
+  const [weight, setWeight] = useState(params.weightLbsEach ?? "0.44");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const confirm = async () => {
     if (saving) return;
+    if (!params.tripId) {
+      setSaveError("No trip selected. Go back and try again.");
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      await addItem({
+      const uid = await ensureUser();
+      await addItem(uid, params.tripId, {
         name: item.trim() || "Item",
         size,
         quantity: qty,
-        weightKg: Number.isFinite(parseFloat(weight)) ? parseFloat(weight) : 0,
+        weightLbsEach: Number.isFinite(parseFloat(weight))
+          ? parseFloat(weight)
+          : 0,
       });
-      router.navigate("/screens/pack");
+      router.navigate({
+        pathname: "/screens/pack",
+        params: { tripId: params.tripId },
+      });
     } catch (e) {
       console.warn("addItem failed", e);
       setSaveError(
@@ -147,7 +159,7 @@ export default function ConfirmItemScreen() {
               keyboardType="decimal-pad"
               className="flex-1 py-4 text-lg text-[#1a3d32]"
             />
-            <Text className="text-base text-[#5b7568]">kg</Text>
+            <Text className="text-base text-[#5b7568]">lb</Text>
           </View>
           <Text className="text-sm text-[#5b7568]">
             Per item · adjust the estimate if needed.
@@ -161,7 +173,7 @@ export default function ConfirmItemScreen() {
             Total weight · {qty} {qty === 1 ? "item" : "items"}
           </Text>
           <Text className="text-2xl font-bold text-[#1a3d32]">
-            {total.toFixed(2)} kg
+            {total.toFixed(2)} lb
           </Text>
         </View>
 

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { initializeApp } from "firebase-admin/app";
-import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 initializeApp();
 
@@ -20,14 +20,14 @@ export type AnalyzeItemResponse = {
   name: string;
   size: string;
   quantity: number;
-  weightKg: number;
+  weightLbsEach: number;
 };
 
 const SYSTEM = `You identify a single travel-packing item in a photo.
 Return the item's common name (e.g. "T-shirt", "Running shoes", "Laptop"),
 a clothing size if one is visible or clearly implied (XS, S, M, L, XL, XXL;
 use "N/A" for non-clothing or when unknown), how many of the item are visible
-(at least 1), and a realistic weight estimate in kilograms for ONE item.
+(at least 1), and a realistic weight estimate in pounds for ONE item.
 If the photo does not show a packable item, return name "Unknown item".`;
 
 const SCHEMA = {
@@ -36,9 +36,9 @@ const SCHEMA = {
     name: { type: "string" },
     size: { type: "string" },
     quantity: { type: "integer" },
-    weightKg: { type: "number" },
+    weightLbsEach: { type: "number" },
   },
-  required: ["name", "size", "quantity", "weightKg"],
+  required: ["name", "size", "quantity", "weightLbsEach"],
   additionalProperties: false,
 } as const;
 
@@ -53,8 +53,8 @@ export const analyzeItemPhoto = onCall(
       throw new HttpsError("unauthenticated", "Sign in first.");
     }
 
-    const { imageBase64, mediaType = "image/jpeg" } =
-      (request.data ?? {}) as Partial<AnalyzeItemRequest>;
+    const { imageBase64, mediaType = "image/jpeg" } = (request.data ??
+      {}) as Partial<AnalyzeItemRequest>;
     if (
       typeof imageBase64 !== "string" ||
       imageBase64.length === 0 ||
@@ -82,7 +82,11 @@ export const analyzeItemPhoto = onCall(
             content: [
               {
                 type: "image",
-                source: { type: "base64", media_type: mediaType, data: imageBase64 },
+                source: {
+                  type: "base64",
+                  media_type: mediaType,
+                  data: imageBase64,
+                },
               },
               { type: "text", text: "Identify the item." },
             ],
@@ -97,8 +101,14 @@ export const analyzeItemPhoto = onCall(
       throw new HttpsError("internal", "Could not analyze the photo.");
     }
 
-    if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
-      throw new HttpsError("failed-precondition", "Could not analyze the photo.");
+    if (
+      response.stop_reason === "refusal" ||
+      response.stop_reason === "max_tokens"
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Could not analyze the photo.",
+      );
     }
 
     const text = response.content.find((b) => b.type === "text");
@@ -116,8 +126,14 @@ export const analyzeItemPhoto = onCall(
     return {
       name: String(parsed.name ?? "Unknown item").slice(0, 80),
       size: String(parsed.size ?? "N/A").slice(0, 8),
-      quantity: Math.max(1, Math.min(99, Math.round(Number(parsed.quantity) || 1))),
-      weightKg: Math.max(0, Math.min(50, Number(parsed.weightKg) || 0)),
+      quantity: Math.max(
+        1,
+        Math.min(99, Math.round(Number(parsed.quantity) || 1)),
+      ),
+      weightLbsEach: Math.max(
+        0,
+        Math.min(110, Number(parsed.weightLbsEach) || 0),
+      ),
     };
   },
 );

@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { analyzePhoto } from "@/services/items";
 const CORNER = "absolute h-8 w-8 border-[#1a7259]";
 
 export default function TakePhotoScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -29,10 +30,11 @@ export default function TakePhotoScreen() {
       router.push({
         pathname: "/screens/confirmitem",
         params: {
+          tripId,
           name: item.name,
           size: item.size,
           quantity: String(item.quantity),
-          weightKg: String(item.weightKg),
+          weightLbsEach: String(item.weightLbsEach),
         },
       });
     } catch (e) {
@@ -154,7 +156,13 @@ export default function TakePhotoScreen() {
             )}
             <Pressable
               onPress={
-                error ? () => router.push("/screens/confirmitem") : usePhoto
+                error
+                  ? () =>
+                      router.push({
+                        pathname: "/screens/confirmitem",
+                        params: { tripId },
+                      })
+                  : usePhoto
               }
               disabled={analyzing}
               className="items-center rounded-3xl bg-[#1a7259] py-4 active:opacity-80"

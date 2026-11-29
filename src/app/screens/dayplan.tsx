@@ -1,7 +1,9 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Nav } from "../components/nav";
 
 type Entry = {
   when: string;
@@ -43,13 +45,8 @@ const DAYS: Entry[][] = [
   ],
 ];
 
-const TABS = [
-  { label: "Pack", href: "/screens/pack" },
-  { label: "Plan", href: null },
-  { label: "Check", href: "/screens/airport" },
-] as const;
-
 export default function DayPlanScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const [day, setDay] = useState(0);
   const entries = DAYS[day];
 
@@ -148,29 +145,7 @@ export default function DayPlanScreen() {
         </Pressable>
       </ScrollView>
 
-      <View className="flex-row items-center justify-around border-t border-[#dde3dd] bg-[#f4f6f3] px-4 py-3">
-        {TABS.map((t) => {
-          const active = t.href === null;
-          return (
-            <Pressable
-              key={t.label}
-              disabled={active}
-              onPress={() => t.href && router.navigate(t.href)}
-              className={`rounded-full px-8 py-4 ${active ? "bg-[#dfece3]" : ""}`}
-            >
-              <Text
-                className={`text-lg ${
-                  active
-                    ? "font-bold text-[#1a3d32] underline"
-                    : "text-[#6b8577]"
-                }`}
-              >
-                {t.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Nav active="plan" tripId={tripId} />
     </SafeAreaView>
   );
 }
