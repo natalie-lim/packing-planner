@@ -1,11 +1,18 @@
-import '@/global.css';
+import "@/global.css";
 
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, Redirect, useSegments } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Redirect,
+  Stack,
+  ThemeProvider,
+  useSegments,
+} from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { useColorScheme } from "react-native";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { useAuthUser } from '@/hooks/use-auth-user';
+import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { useAuthUser } from "@/hooks/use-auth-user";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -14,24 +21,29 @@ export default function RootLayout() {
   const { user, ready } = useAuthUser();
   const segments = useSegments() as string[];
   const section = segments[0];
+  const screen = segments[1];
 
-  // Signed-out users only see the welcome/login/signup screens; signed-in users skip them.
-  const isAuthPage = !section || section === 'login' || section === 'signup';
+  const isAuthPage =
+    section === "screens" &&
+    (!screen ||
+      screen === "index" ||
+      screen === "login" ||
+      screen === "signup");
   const redirect = !ready
     ? null
     : user && isAuthPage
-      ? '/screens/pack'
-      : !user && section === 'screens'
-        ? '/'
+      ? "/screens/pack"
+      : !user && section === "screens" && !isAuthPage
+        ? "/screens"
         : null;
 
   if (!ready) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" options={{ animation: 'slide_from_left' }} />
+        <Stack.Screen name="index" options={{ animation: "slide_from_left" }} />
       </Stack>
       {redirect && <Redirect href={redirect} />}
     </ThemeProvider>

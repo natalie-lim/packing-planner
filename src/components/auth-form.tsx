@@ -24,7 +24,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   async function submit() {
     if (busy) return;
     if (isSignUp && !name.trim()) return setError("Please enter your name.");
-    if (!email.trim() || !password) return setError("Enter your email and password.");
+    if (!email.trim() || !password)
+      return setError("Enter your email and password.");
     setBusy(true);
     setError(null);
     try {
@@ -86,7 +87,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               onChangeText={setPassword}
               onSubmitEditing={submit}
             />
-            {error && <Text className="text-center text-[#f2b8b5]">{error}</Text>}
+            {error && (
+              <Text className="text-center text-[#f2b8b5]">{error}</Text>
+            )}
             <Pressable
               disabled={busy}
               onPress={submit}
@@ -101,7 +104,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               )}
             </Pressable>
             <Pressable
-              onPress={() => router.replace(isSignUp ? "/login" : "/signup")}
+              onPress={() =>
+                router.replace(isSignUp ? "/screens/login" : "/screens/signup")
+              }
               className="items-center py-2"
             >
               <Text className="text-[#d3e6d8]">
