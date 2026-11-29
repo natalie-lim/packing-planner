@@ -1,0 +1,144 @@
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import { useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const CORNER = "absolute h-8 w-8 border-[#1a7259]";
+
+export default function TakePhotoScreen() {
+  const cameraRef = useRef<CameraView>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const takePhoto = async () => {
+    if (busy || !cameraRef.current) return;
+    setBusy(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync();
+      if (photo?.uri) setPhotoUri(photo.uri);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickFromGallery = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.8,
+    });
+    if (!result.canceled) setPhotoUri(result.assets[0].uri);
+  };
+
+  const showCamera = !photoUri && permission?.granted;
+
+  return (
+    <SafeAreaView className="flex-1 bg-[#f4f4f4] p-4">
+      <Text className="mb-3 text-lg text-[#b5b5b5]">
+        Add items · Take a photo
+      </Text>
+
+      <View className="flex-1 rounded-[32px] bg-[#dfece3] p-5">
+        <View className="flex-row items-center gap-4">
+          <Pressable
+            onPress={() => router.back()}
+            className="h-12 w-12 items-center justify-center rounded-xl bg-[#f4f8f4] active:opacity-70"
+          >
+            <Text className="text-2xl text-[#1a3d32]">‹</Text>
+          </Pressable>
+          <Text className="text-3xl font-bold text-[#1a3d32]">
+            Take a photo
+          </Text>
+        </View>
+
+        <View className="mt-6 flex-1 items-center justify-center overflow-hidden rounded-3xl bg-[#cce6d3]">
+          {photoUri ? (
+            <Image
+              source={{ uri: photoUri }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+            />
+          ) : showCamera ? (
+            <CameraView
+              ref={cameraRef}
+              facing="back"
+              style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+            />
+          ) : permission && !permission.granted ? (
+            <View className="items-center gap-4 px-8">
+              <Text className="text-center text-lg text-[#1a3d32]">
+                {permission.canAskAgain
+                  ? "Camera access is needed to photograph items."
+                  : "Camera access is turned off. Enable it in Settings, or choose from your gallery."}
+              </Text>
+              {permission.canAskAgain && (
+                <Pressable
+                  onPress={requestPermission}
+                  className="rounded-2xl bg-[#1a7259] px-6 py-3 active:opacity-80"
+                >
+                  <Text className="text-base font-bold text-white">
+                    Allow camera
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
+
+          {!photoUri && (
+            <>
+              <View className={`${CORNER} left-4 top-4 border-l-2 border-t-2`} />
+              <View className={`${CORNER} right-4 top-4 border-r-2 border-t-2`} />
+              <View className={`${CORNER} bottom-4 left-4 border-b-2 border-l-2`} />
+              <View className={`${CORNER} bottom-4 right-4 border-b-2 border-r-2`} />
+              {showCamera && (
+                <Text className="rounded-lg bg-black/30 px-3 py-1 text-lg text-white">
+                  Fit one item in the frame
+                </Text>
+              )}
+            </>
+          )}
+        </View>
+
+        {photoUri ? (
+          <View className="gap-3 pb-2 pt-6">
+            <Pressable
+              onPress={() => router.push("/screens/confirmitem")}
+              className="items-center rounded-3xl bg-[#1a7259] py-4 active:opacity-80"
+            >
+              <Text className="text-lg font-bold text-white">Use this photo</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setPhotoUri(null)}
+              className="items-center active:opacity-70"
+            >
+              <Text className="text-base text-[#5b7568]">Retake</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View className="items-center gap-3 pb-2 pt-8">
+            <Pressable
+              onPress={takePhoto}
+              disabled={!showCamera}
+              className={`h-20 w-20 items-center justify-center rounded-full border-2 border-[#1a7259] active:opacity-80 ${
+                showCamera ? "" : "opacity-40"
+              }`}
+            >
+              <View className="h-16 w-16 rounded-full bg-[#1a7259]" />
+            </Pressable>
+            <Text className="text-base font-bold text-[#1a7259]">
+              Take photo
+            </Text>
+            <Pressable onPress={pickFromGallery} className="active:opacity-70">
+              <Text className="text-base text-[#5b7568]">
+                Choose from gallery
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}

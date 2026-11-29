@@ -67,7 +67,10 @@ export default function PackScreen() {
           </Text>
         </View>
 
-        <View className="gap-2 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-5">
+        <Pressable
+          className="gap-2 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-5 active:opacity-80"
+          onPress={() => router.navigate("/screens/takephoto")}
+        >
           <Text className="text-xl font-bold text-[#1a3d32]">
             + Add items from a photo
           </Text>
@@ -80,7 +83,7 @@ export default function PackScreen() {
               Or enter item details
             </Text>
           </Pressable>
-        </View>
+        </Pressable>
 
         <Text className="text-base text-[#6b8577]">
           Items are placed for you. Adjust only if needed.
