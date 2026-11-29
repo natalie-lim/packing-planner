@@ -14,9 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ensureUser } from "@/lib/firebase";
-import { createTrip, subscribeTrips, type Trip } from "@/services/trips";
+import { createTrip, subscribeTrips, type Trip } from "@/services/addtrips";
 
-const DEFAULT_WEIGHT_LIMIT_LBS = "15.4";
+const DEFAULT_WEIGHT_LIMIT_LBS = "50";
 
 export default function TripsScreen() {
   const [uid, setUid] = useState<string | null>(null);

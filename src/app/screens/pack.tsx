@@ -4,12 +4,12 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ensureUser } from "@/lib/firebase";
-import { subscribeItems, type PackedItem } from "@/services/items";
 import {
   getOrCreateCurrentTripId,
   subscribeTrip,
   type Trip,
-} from "@/services/trips";
+} from "@/services/addtrips";
+import { subscribeItems, type PackedItem } from "@/services/items";
 import { Layers, type ItemForLayers } from "../components/layers";
 import { Nav } from "../components/nav";
 
