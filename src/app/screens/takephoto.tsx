@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { analyzePhoto } from "@/services/items";
+import { photoToDraft } from "@/lib/photoToDraft";
 
 const CORNER = "absolute h-8 w-8 border-[#1a7259]";
 
@@ -26,19 +26,21 @@ export default function TakePhotoScreen() {
     setAnalyzing(true);
     setError(null);
     try {
-      const item = await analyzePhoto(photoUri);
+      const draft = await photoToDraft(photoUri);
       router.push({
         pathname: "/screens/confirmitem",
         params: {
           tripId,
-          name: item.name,
-          size: item.size,
-          quantity: String(item.quantity),
-          weightLbsEach: String(item.weightLbsEach),
+          name: draft.name,
+          category: draft.category,
+          quantity: String(draft.quantity),
+          weightLbsEach: String(draft.weightLbsEach),
+          laptop: String(draft.flags.laptop),
+          liquid: String(draft.flags.liquid),
         },
       });
     } catch (e) {
-      console.warn("analyzePhoto failed", e);
+      console.warn("photoToDraft failed", e);
       setError("Couldn't identify the item. You can enter it manually.");
     } finally {
       setAnalyzing(false);
@@ -67,12 +69,8 @@ export default function TakePhotoScreen() {
   const showCamera = !photoUri && permission?.granted;
 
   return (
-    <SafeAreaView className="flex-1 bg-[#f4f4f4] p-4">
-      <Text className="mb-3 text-lg text-[#b5b5b5]">
-        Add items · Take a photo
-      </Text>
-
-      <View className="flex-1 rounded-[32px] bg-[#dfece3] p-5">
+    <SafeAreaView className="flex-1 bg-[#dfece3]" edges={["top", "bottom"]}>
+      <View className="flex-1 bg-[#dfece3] p-5">
         <View className="flex-row items-center gap-4">
           <Pressable
             onPress={() => router.back()}

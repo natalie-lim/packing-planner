@@ -1,4 +1,3 @@
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import {
   collection,
   doc,
@@ -11,9 +10,8 @@ import {
   type DocumentSnapshot,
   type Unsubscribe,
 } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 
-import { db, ensureUser, functions } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 
 /** Item as stored in Firestore: users/{uid}/trips/{tripId}/items/{itemId} */
 export type PackedItem = {
@@ -55,14 +53,6 @@ export type NewItem = {
   neededFor?: string[];
 };
 
-/** Shape returned by the photo-analysis function. */
-export type AnalyzedItem = {
-  name: string;
-  size: string;
-  quantity: number;
-  weightLbsEach: number;
-};
-
 const itemsCollection = (uid: string, tripId: string) =>
   collection(db, "users", uid, "trips", tripId, "items");
 
@@ -94,34 +84,6 @@ const toItem = (document: DocumentSnapshot): PackedItem => {
     createdAt: data.createdAt,
   };
 };
-
-/**
- * Downsizes the photo (cheaper + faster upload, far fewer LLM image tokens)
- * and sends it to the backend. This is the ONE LLM call per picture.
- */
-export async function analyzePhoto(photoUri: string): Promise<AnalyzedItem> {
-  await ensureUser();
-
-  const ctx = ImageManipulator.manipulate(photoUri);
-  ctx.resize({ width: 768 });
-  const rendered = await ctx.renderAsync();
-  const saved = await rendered.saveAsync({
-    format: SaveFormat.JPEG,
-    compress: 0.6,
-    base64: true,
-  });
-  if (!saved.base64) throw new Error("Could not read the photo.");
-
-  const call = httpsCallable<
-    { imageBase64: string; mediaType: "image/jpeg" },
-    AnalyzedItem
-  >(functions, "analyzeItemPhoto");
-  const result = await call({
-    imageBase64: saved.base64,
-    mediaType: "image/jpeg",
-  });
-  return result.data;
-}
 
 export async function addItem(
   uid: string,

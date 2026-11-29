@@ -7,18 +7,24 @@ import { ensureUser } from "@/lib/firebase";
 import { addItem } from "@/services/items";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
+const CLOTHING = ["clothes", "shoes"];
 
 export default function ConfirmItemScreen() {
   // Prefilled from the photo analysis (see takephoto.tsx); blank when entering manually.
   const params = useLocalSearchParams<{
     tripId: string;
     name?: string;
+    category?: string;
+    laptop?: string;
+    liquid?: string;
     size?: string;
     quantity?: string;
     weightLbsEach?: string;
   }>();
   const [item, setItem] = useState(params.name ?? "");
-  const [size, setSize] = useState(params.size ?? "M");
+  const [size, setSize] = useState(
+    params.size ?? (CLOTHING.includes(params.category ?? "") ? "M" : "N/A"),
+  );
   const [sizeOpen, setSizeOpen] = useState(false);
   const [qty, setQty] = useState(Math.max(1, Number(params.quantity) || 1));
   const [weight, setWeight] = useState(params.weightLbsEach ?? "0.44");
@@ -42,6 +48,11 @@ export default function ConfirmItemScreen() {
         weightLbsEach: Number.isFinite(parseFloat(weight))
           ? parseFloat(weight)
           : 0,
+        category: params.category,
+        flags: {
+          laptop: params.laptop === "true",
+          liquid: params.liquid === "true",
+        },
       });
       router.navigate({
         pathname: "/screens/pack",
