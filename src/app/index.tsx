@@ -39,14 +39,14 @@ export default function HomeScreen() {
           
           <View className="w-80 pt-24">
             <View className="mt-4 w-full max-w-[320px] gap-3">
-              <Pressable className="rounded-lg border border-[#b9d6c3] bg-[#b9d6c3] px-6 py-3 active:opacity-80 w-full">
-                <Text className="text-center text-lg font-semibold text-[#23423a]"
-                onPress={() => router.navigate("/screens/pack")}>
+              <Pressable className="rounded-lg border border-[#b9d6c3] bg-[#b9d6c3] px-6 py-3 active:opacity-80 w-full"
+              onPress={() => router.navigate("/login")}>
+                <Text className="text-center text-lg font-semibold text-[#23423a]">
                   Log in
                 </Text>
               </Pressable>
               <Pressable className="rounded-lg border border-[#3b6f58] bg-[#2f5646] px-6 py-3 active:opacity-80 w-full"
-              onPress={() => router.navigate("/screens/pack")}>
+              onPress={() => router.navigate("/signup")}>
                 <Text className="text-center text-lg font-semibold text-[#d3e6d8]">
                   Sign up
                 </Text>

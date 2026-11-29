@@ -6,7 +6,7 @@ app (Expo)  ──►  src/services/items.ts  ──►  Cloud Function `analyze
                          └──────────────►  Firestore  users/{uid}/trips/{tripId}/items/{itemId}
 ```
 
-- **Frontend** (`src/`): `src/lib/firebase.ts` (init + anonymous auth), `src/services/items.ts`
+- **Frontend** (`src/`): `src/lib/firebase.ts` (init + auth session), `src/services/auth.ts` (`signUp`, `logIn`, `logOut`; sign-up writes `users/{uid}` `{ name, createdAt }`), `src/services/items.ts`
   (`analyzePhoto`, `addItem`, `subscribeItems`). Screens never talk to Firebase directly.
 - **Backend** (`functions/`, `firestore.rules`, `firebase.json`): one callable function. It receives a
   downsized photo (768px JPEG), makes **one** `claude-haiku-5-5` call with a JSON schema, and returns
@@ -16,7 +16,7 @@ app (Expo)  ──►  src/services/items.ts  ──►  Cloud Function `analyze
 
 ## Setup
 
-1. Create a Firebase project; enable **Authentication → Anonymous** and **Firestore**; upgrade to Blaze
+1. Create a Firebase project; enable **Authentication → Email/Password** and **Firestore**; upgrade to Blaze
    (required for Cloud Functions).
 2. Copy `.env.example` to `.env` and fill in the web app config.
 3. `firebase use <project-id>`, then:

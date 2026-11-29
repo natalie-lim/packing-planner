@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HomeButton } from "@/components/home-button";
 import { addItem } from "@/services/items";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
@@ -38,7 +37,9 @@ export default function ConfirmItemScreen() {
       router.navigate("/screens/pack");
     } catch (e) {
       console.warn("addItem failed", e);
-      setSaveError("Couldn't save the item. Check your connection and try again.");
+      setSaveError(
+        "Couldn't save the item. Check your connection and try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -124,7 +125,9 @@ export default function ConfirmItemScreen() {
                 }`}
               >
                 <Text
-                  className={s === size ? "font-bold text-white" : "text-[#1a3d32]"}
+                  className={
+                    s === size ? "font-bold text-white" : "text-[#1a3d32]"
+                  }
                 >
                   {s}
                 </Text>
@@ -165,7 +168,9 @@ export default function ConfirmItemScreen() {
         <View className="min-h-8 flex-1" />
 
         {saveError && (
-          <Text className="text-center text-base text-[#8a5a1c]">{saveError}</Text>
+          <Text className="text-center text-base text-[#8a5a1c]">
+            {saveError}
+          </Text>
         )}
         <Pressable
           className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
@@ -183,7 +188,6 @@ export default function ConfirmItemScreen() {
           <Text className="text-base text-[#1a7259]">Retake photo</Text>
         </Pressable>
       </ScrollView>
-      <HomeButton />
     </SafeAreaView>
   );
 }

@@ -4,7 +4,6 @@ import * as FirebaseAuth from "firebase/auth";
 import {
   getAuth,
   initializeAuth,
-  signInAnonymously,
   type Auth,
   type Persistence,
 } from "firebase/auth";
@@ -31,7 +30,7 @@ const getReactNativePersistence = (
 const isNew = getApps().length === 0;
 export const app = isNew ? initializeApp(firebaseConfig) : getApp();
 
-// On native, persist the session so the (anonymous) user survives restarts.
+// On native, persist the session so the user survives restarts.
 export const auth: Auth =
   isNew && Platform.OS !== "web"
     ? initializeAuth(app, {
@@ -42,10 +41,9 @@ export const auth: Auth =
 export const db = getFirestore(app);
 export const functions = getFunctions(app, "us-central1");
 
-/** Resolves the signed-in user's uid, signing in anonymously on first use. */
+/** Resolves the signed-in user's uid. Screens are only reachable when signed in. */
 export async function ensureUser(): Promise<string> {
   await auth.authStateReady();
-  if (auth.currentUser) return auth.currentUser.uid;
-  const cred = await signInAnonymously(auth);
-  return cred.user.uid;
+  if (!auth.currentUser) throw new Error("Not signed in.");
+  return auth.currentUser.uid;
 }

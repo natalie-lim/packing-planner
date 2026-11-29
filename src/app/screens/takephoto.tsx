@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HomeButton } from "@/components/home-button";
 import { analyzePhoto } from "@/services/items";
 
 const CORNER = "absolute h-8 w-8 border-[#1a7259]";
@@ -95,7 +94,13 @@ export default function TakePhotoScreen() {
             <CameraView
               ref={cameraRef}
               facing="back"
-              style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+              }}
             />
           ) : permission && !permission.granted ? (
             <View className="items-center gap-4 px-8">
@@ -119,10 +124,18 @@ export default function TakePhotoScreen() {
 
           {!photoUri && (
             <>
-              <View className={`${CORNER} left-4 top-4 border-l-2 border-t-2`} />
-              <View className={`${CORNER} right-4 top-4 border-r-2 border-t-2`} />
-              <View className={`${CORNER} bottom-4 left-4 border-b-2 border-l-2`} />
-              <View className={`${CORNER} bottom-4 right-4 border-b-2 border-r-2`} />
+              <View
+                className={`${CORNER} left-4 top-4 border-l-2 border-t-2`}
+              />
+              <View
+                className={`${CORNER} right-4 top-4 border-r-2 border-t-2`}
+              />
+              <View
+                className={`${CORNER} bottom-4 left-4 border-b-2 border-l-2`}
+              />
+              <View
+                className={`${CORNER} bottom-4 right-4 border-b-2 border-r-2`}
+              />
               {showCamera && (
                 <Text className="rounded-lg bg-black/30 px-3 py-1 text-lg text-white">
                   Fit one item in the frame
@@ -135,10 +148,14 @@ export default function TakePhotoScreen() {
         {photoUri ? (
           <View className="gap-3 pb-2 pt-6">
             {error && (
-              <Text className="text-center text-base text-[#8a5a1c]">{error}</Text>
+              <Text className="text-center text-base text-[#8a5a1c]">
+                {error}
+              </Text>
             )}
             <Pressable
-              onPress={error ? () => router.push("/screens/confirmitem") : usePhoto}
+              onPress={
+                error ? () => router.push("/screens/confirmitem") : usePhoto
+              }
               disabled={analyzing}
               className="items-center rounded-3xl bg-[#1a7259] py-4 active:opacity-80"
             >
@@ -182,7 +199,6 @@ export default function TakePhotoScreen() {
           </View>
         )}
       </View>
-      <HomeButton />
     </SafeAreaView>
   );
 }

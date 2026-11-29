@@ -2,8 +2,6 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HomeButton } from "@/components/home-button";
-
 const TOTAL = 7.8;
 const LIMIT = 7;
 const OVER = +(TOTAL - LIMIT).toFixed(1);
@@ -54,14 +52,9 @@ export default function WeightScreen() {
               Example values
             </Text>
           </View>
-          <Text className="text-7xl font-bold text-[#1a3d32]">
-            {TOTAL} kg
-          </Text>
+          <Text className="text-7xl font-bold text-[#1a3d32]">{TOTAL} kg</Text>
           <View className="h-3 flex-row overflow-hidden rounded-full">
-            <View
-              className="bg-[#84ae91]"
-              style={{ width: `${withinPct}%` }}
-            />
+            <View className="bg-[#84ae91]" style={{ width: `${withinPct}%` }} />
             <View className="flex-1 bg-[#bf8f3a]" />
           </View>
           <View className="flex-row justify-between">
@@ -80,7 +73,9 @@ export default function WeightScreen() {
             <Text className="text-lg font-bold text-[#1a3d32]">
               Shoes — extra pair
             </Text>
-            <Text className="text-lg font-semibold text-[#2a7f5f]">−0.8 kg</Text>
+            <Text className="text-lg font-semibold text-[#2a7f5f]">
+              −0.8 kg
+            </Text>
           </View>
           <Text className="text-base text-[#6b8577]">
             Not used on any day · suggested to leave at home
@@ -112,7 +107,9 @@ export default function WeightScreen() {
           className="items-center active:opacity-70"
           onPress={() => router.navigate("/screens/pack")}
         >
-          <Text className="text-lg text-[#6b8577]">Keep both pairs and finish</Text>
+          <Text className="text-lg text-[#6b8577]">
+            Keep both pairs and finish
+          </Text>
         </Pressable>
 
         <Pressable
@@ -124,7 +121,6 @@ export default function WeightScreen() {
           </Text>
         </Pressable>
       </ScrollView>
-      <HomeButton />
     </SafeAreaView>
   );
 }

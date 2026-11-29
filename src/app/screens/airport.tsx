@@ -3,8 +3,6 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HomeButton } from "@/components/home-button";
-
 const ITEMS = [
   { name: "Laptop", detail: "Bottom · 2 layers down → front pocket" },
   {
@@ -110,7 +108,6 @@ export default function AirportScreen() {
           <Text className="text-lg text-[#6b8577]">Skip this step</Text>
         </Pressable>
       </ScrollView>
-      <HomeButton />
     </SafeAreaView>
   );
 }
