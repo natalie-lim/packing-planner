@@ -7,7 +7,7 @@ import {
   type Auth,
   type Persistence,
 } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { Platform } from "react-native";
 
@@ -38,7 +38,10 @@ export const auth: Auth =
       })
     : getAuth(app);
 
-export const db = getFirestore(app);
+// Long-polling auto-detect avoids Firestore writes hanging on some React Native networks.
+export const db = isNew
+  ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true })
+  : getFirestore(app);
 export const functions = getFunctions(app, "us-central1");
 
 /** Resolves the signed-in user's uid. Screens are only reachable when signed in. */
