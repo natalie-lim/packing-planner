@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 const FRONT = ["Laptop", "Liquids bag", "Passport"];
 const MAIN = [
   { label: "Clothes ×6", bg: "bg-[#84ae91]", text: "text-[#1a3d32]", h: "h-20" },
@@ -123,6 +125,7 @@ export default function CompartmentsScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </SafeAreaView>
   );
 }

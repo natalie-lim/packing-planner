@@ -3,8 +3,11 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import { HomeButton } from "@/components/home-button";
+import { analyzePhoto } from "@/services/items";
 
 const CORNER = "absolute h-8 w-8 border-[#1a7259]";
 
@@ -13,6 +16,33 @@ export default function TakePhotoScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // One backend call (one LLM call) per photo. On failure the user can still
+  // continue and fill the details in by hand.
+  const usePhoto = async () => {
+    if (!photoUri || analyzing) return;
+    setAnalyzing(true);
+    setError(null);
+    try {
+      const item = await analyzePhoto(photoUri);
+      router.push({
+        pathname: "/screens/confirmitem",
+        params: {
+          name: item.name,
+          size: item.size,
+          quantity: String(item.quantity),
+          weightKg: String(item.weightKg),
+        },
+      });
+    } catch (e) {
+      console.warn("analyzePhoto failed", e);
+      setError("Couldn't identify the item. You can enter it manually.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
 
   const takePhoto = async () => {
     if (busy || !cameraRef.current) return;
@@ -104,14 +134,27 @@ export default function TakePhotoScreen() {
 
         {photoUri ? (
           <View className="gap-3 pb-2 pt-6">
+            {error && (
+              <Text className="text-center text-base text-[#8a5a1c]">{error}</Text>
+            )}
             <Pressable
-              onPress={() => router.push("/screens/confirmitem")}
+              onPress={error ? () => router.push("/screens/confirmitem") : usePhoto}
+              disabled={analyzing}
               className="items-center rounded-3xl bg-[#1a7259] py-4 active:opacity-80"
             >
-              <Text className="text-lg font-bold text-white">Use this photo</Text>
+              {analyzing ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text className="text-lg font-bold text-white">
+                  {error ? "Enter manually" : "Use this photo"}
+                </Text>
+              )}
             </Pressable>
             <Pressable
-              onPress={() => setPhotoUri(null)}
+              onPress={() => {
+                setPhotoUri(null);
+                setError(null);
+              }}
               className="items-center active:opacity-70"
             >
               <Text className="text-base text-[#5b7568]">Retake</Text>
@@ -139,6 +182,7 @@ export default function TakePhotoScreen() {
           </View>
         )}
       </View>
+      <HomeButton />
     </SafeAreaView>
   );
 }

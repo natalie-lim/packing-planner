@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 const TOTAL = 7.8;
 const LIMIT = 7;
 const OVER = +(TOTAL - LIMIT).toFixed(1);
@@ -122,6 +124,7 @@ export default function WeightScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </SafeAreaView>
   );
 }

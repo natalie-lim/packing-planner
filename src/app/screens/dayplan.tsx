@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 type Entry = {
   when: string;
   title: string;
@@ -171,6 +173,7 @@ export default function DayPlanScreen() {
           );
         })}
       </View>
+      <HomeButton />
     </SafeAreaView>
   );
 }

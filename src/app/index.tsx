@@ -36,16 +36,26 @@ export default function HomeScreen() {
           <Text className="text-center text-[#d3e6d8] text-xl">
             get packed with ease
           </Text>
+          
+          <View className="w-80 pt-24">
+            <View className="mt-4 w-full max-w-[320px] gap-3">
+              <Pressable className="rounded-lg border border-[#b9d6c3] bg-[#b9d6c3] px-6 py-3 active:opacity-80 w-full">
+                <Text className="text-center text-lg font-semibold text-[#23423a]"
+                onPress={() => router.navigate("/screens/pack")}>
+                  Log in
+                </Text>
+              </Pressable>
+              <Pressable className="rounded-lg border border-[#3b6f58] bg-[#2f5646] px-6 py-3 active:opacity-80 w-full"
+              onPress={() => router.navigate("/screens/pack")}>
+                <Text className="text-center text-lg font-semibold text-[#d3e6d8]">
+                  Sign up
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+          
         </View>
 
-        <Pressable
-          className="rounded-lg bg-[#3b6f58] px-6 py-3 active:opacity-80"
-          onPress={() => router.navigate("/screens/pack")}
-        >
-          <Text className="text-center text-xl font-semibold text-[#d3e6d8]">
-            Get started
-          </Text>
-        </Pressable>
 
         {Platform.OS === "web" && <WebBadge />}
       </SafeAreaView>

@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 const LAYERS = [
   { n: 3, label: "Clothes ×6", pos: "top", bg: "bg-[#cce6d3]" },
   { n: 2, label: "Shoes ×2", pos: "middle", bg: "bg-[#84ae91]" },
@@ -78,7 +80,10 @@ export default function PackScreen() {
             Confirm item, size (e.g. XL) and quantity. Space in the suitcase
             updates automatically.
           </Text>
-          <Pressable className="active:opacity-70">
+          <Pressable
+            className="active:opacity-70"
+            onPress={() => router.push("/screens/confirmitem")}
+          >
             <Text className="text-lg text-[#1a7259] underline">
               Or enter item details
             </Text>
@@ -131,6 +136,7 @@ export default function PackScreen() {
           );
         })}
       </View>
+      <HomeButton />
     </SafeAreaView>
   );
 }

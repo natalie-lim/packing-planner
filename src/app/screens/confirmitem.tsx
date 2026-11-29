@@ -1,16 +1,48 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+import { HomeButton } from "@/components/home-button";
+import { addItem } from "@/services/items";
+
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
 
 export default function ConfirmItemScreen() {
-  const [item, setItem] = useState("T-shirt");
-  const [size, setSize] = useState("XL");
+  // Prefilled from the photo analysis (see takephoto.tsx); blank when entering manually.
+  const params = useLocalSearchParams<{
+    name?: string;
+    size?: string;
+    quantity?: string;
+    weightKg?: string;
+  }>();
+  const [item, setItem] = useState(params.name ?? "");
+  const [size, setSize] = useState(params.size ?? "M");
   const [sizeOpen, setSizeOpen] = useState(false);
-  const [qty, setQty] = useState(1);
-  const [weight, setWeight] = useState("0.20");
+  const [qty, setQty] = useState(Math.max(1, Number(params.quantity) || 1));
+  const [weight, setWeight] = useState(params.weightKg ?? "0.20");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const confirm = async () => {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await addItem({
+        name: item.trim() || "Item",
+        size,
+        quantity: qty,
+        weightKg: Number.isFinite(parseFloat(weight)) ? parseFloat(weight) : 0,
+      });
+      router.navigate("/screens/pack");
+    } catch (e) {
+      console.warn("addItem failed", e);
+      setSaveError("Couldn't save the item. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const perItem = parseFloat(weight);
   const total = Number.isFinite(perItem) ? perItem * qty : 0;
@@ -132,12 +164,16 @@ export default function ConfirmItemScreen() {
 
         <View className="min-h-8 flex-1" />
 
+        {saveError && (
+          <Text className="text-center text-base text-[#8a5a1c]">{saveError}</Text>
+        )}
         <Pressable
           className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/pack")}
+          onPress={confirm}
+          disabled={saving}
         >
           <Text className="text-xl font-bold text-white">
-            Confirm & add to suitcase
+            {saving ? "Saving…" : "Confirm & add to suitcase"}
           </Text>
         </Pressable>
         <Pressable
@@ -147,6 +183,7 @@ export default function ConfirmItemScreen() {
           <Text className="text-base text-[#1a7259]">Retake photo</Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </SafeAreaView>
   );
 }

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 const PERIODS = ["Day 1 AM", "Night 1", "Day 2", "Night 2"];
 
 const LAYERS = [
@@ -158,6 +160,7 @@ export default function ReachabilityScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </SafeAreaView>
   );
 }

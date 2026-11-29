@@ -1,33 +1,26 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { HomeButton } from "@/components/home-button";
+
 const ITEMS = [
   { name: "Laptop", detail: "Bottom · 2 layers down → front pocket" },
-  { name: "Liquids (toiletries)", detail: "Bottom · 2 layers down → front pocket" },
+  {
+    name: "Liquids (toiletries)",
+    detail: "Bottom · 2 layers down → front pocket",
+  },
 ];
 
 function ScannerIllustration() {
   return (
-    <View className="h-64 items-center justify-center rounded-[32px] bg-[#dfece3]">
-      <View className="h-32 w-64">
-        {/* scanner machine */}
-        <View className="absolute bottom-3 right-0 h-28 w-14 rounded-lg bg-[#1a3d32]">
-          <View className="mx-2 mt-3 h-1.5 rounded bg-[#a9c4b5]" />
-          <View className="mx-2 mt-2 h-14 rounded bg-[#a9c4b5]" />
-        </View>
-        {/* belt */}
-        <View className="absolute bottom-0 left-0 right-2 h-5 rounded-lg bg-[#1a3d32]" />
-        {/* tray */}
-        <View className="absolute bottom-4 left-2 right-10 h-3 rounded bg-[#e8f2ea]" />
-        {/* laptop */}
-        <View className="absolute bottom-6 left-8 h-20 w-32 rounded-t-md border-2 border-[#1a3d32] bg-[#3f8a6b]" />
-        <View className="absolute bottom-[26px] left-6 h-2 w-36 rounded bg-[#1a3d32]" />
-        {/* liquids bag */}
-        <View className="absolute bottom-7 right-[72px] h-14 w-10 items-center justify-end rounded-md border border-[#1a3d32] bg-[#e8f2ea] pb-1">
-          <View className="h-7 w-5 rounded-sm bg-[#a9c4b5]" />
-        </View>
-      </View>
+    <View className="h-64 overflow-hidden rounded-[32px] bg-[#dfece3]">
+      <Image
+        source={require("@/assets/packing.png")}
+        style={{ width: "90%", height: "90%" }}
+        contentFit="contain"
+      />
     </View>
   );
 }
@@ -81,7 +74,10 @@ export default function AirportScreen() {
             </Text>
           </View>
           {ITEMS.map((i) => (
-            <View key={i.name} className="gap-1 rounded-2xl bg-[#fffaf0] px-4 py-3">
+            <View
+              key={i.name}
+              className="gap-1 rounded-2xl bg-[#fffaf0] px-4 py-3"
+            >
               <Text className="text-lg font-bold text-[#1a3d32]">{i.name}</Text>
               <Text className="text-base text-[#8a6a3c]">{i.detail}</Text>
             </View>
@@ -114,6 +110,7 @@ export default function AirportScreen() {
           <Text className="text-lg text-[#6b8577]">Skip this step</Text>
         </Pressable>
       </ScrollView>
+      <HomeButton />
     </SafeAreaView>
   );
 }
