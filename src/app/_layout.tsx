@@ -12,6 +12,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useColorScheme } from "react-native";
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { LogoutButton } from "./components/logout-button";
 import { useAuthUser } from "@/hooks/use-auth-user";
 
 SplashScreen.preventAutoHideAsync();
@@ -53,6 +54,7 @@ export default function RootLayout() {
           />
         ))}
       </Stack>
+      {user && !isAuthPage && section === "screens" && <LogoutButton />}
       {redirect && <Redirect href={redirect} />}
     </ThemeProvider>
   );

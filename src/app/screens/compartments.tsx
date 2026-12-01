@@ -1,31 +1,78 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const FRONT = ["Laptop", "Liquids bag", "Passport"];
-const MAIN = [
-  {
-    label: "Clothes ×6",
-    bg: "bg-[#84ae91]",
-    text: "text-[#1a3d32]",
-    h: "h-20",
-  },
-  { label: "Shoes ×2", bg: "bg-[#3f6b55]", text: "text-[#e8f2ea]", h: "h-20" },
-  {
-    label: "Pajamas\nCharger",
-    bg: "bg-[#3f6b55]",
-    text: "text-[#e8f2ea]",
-    h: "h-24",
-  },
-];
+import { useTrip } from "@/hooks/use-trip";
+import { isBuried, itemLabel } from "@/lib/placement";
+import { ScreenStatus } from "../components/screen-status";
 
-const CHECKS = [
-  { label: "Laptop reachable", ok: true },
-  { label: "Liquids reachable", ok: true },
-  { label: "Under weight limit", ok: false },
+const LAYER_STYLES = [
+  { bg: "bg-[#f5dfb3]", text: "text-[#1a3d32]" }, // layer 1 (bottom)
+  { bg: "bg-[#a9cdb5]", text: "text-[#1a3d32]" },
+  { bg: "bg-white", text: "text-[#1a3d32]" },
 ];
 
 export default function CompartmentsScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const { trip, items, loading, error } = useTrip(tripId);
+
+  if (!trip) return <ScreenStatus error={loading ? null : error} />;
+
+  const pockets = trip.compartments.filter((c) => c.id !== "main");
+  const [leftPocket, ...otherPockets] = pockets;
+  const itemsIn = (compartmentId: string, layer?: number) =>
+    items.filter(
+      (i) =>
+        i.placement?.compartmentId === compartmentId &&
+        (layer === undefined || i.placement.layer === layer),
+    );
+
+  // Every main item gets its own box, top layer first, so none can be dropped.
+  const mainItems = items
+    .filter((i) => i.placement?.compartmentId === "main")
+    .sort((a, b) => (b.placement?.layer ?? 0) - (a.placement?.layer ?? 0));
+
+  const totalWeightLb = items.reduce(
+    (t, i) => t + i.weightLbsEach * i.quantity,
+    0,
+  );
+  const laptops = items.filter((i) => i.flags?.laptop);
+  const liquids = items.filter((i) => i.flags?.liquid);
+  const reachable = (list: typeof items) =>
+    list.every((i) => i.placement && !isBuried(i.placement, trip));
+  const checks = [
+    laptops.length > 0 && { label: "Laptop reachable", ok: reachable(laptops) },
+    liquids.length > 0 && {
+      label: "Liquids reachable",
+      ok: reachable(liquids),
+    },
+    {
+      label: "Under weight limit",
+      ok: totalWeightLb <= trip.weightLimitLbs,
+    },
+  ].filter((c): c is { label: string; ok: boolean } => !!c);
+
+  const renderPocket = (c: { id: string; label: string }) => {
+    const list = itemsIn(c.id);
+    return (
+      <View
+        key={c.id}
+        className="flex-1 gap-3 rounded-3xl border border-[#dde3dd] bg-white p-3"
+      >
+        <Text className="text-base font-bold text-[#1a3d32]">{c.label}</Text>
+        {list.length === 0 ? (
+          <Text className="text-base text-[#6b8577]">Empty</Text>
+        ) : (
+          list.map((i) => (
+            <View key={i.id} className="rounded-xl bg-[#dfece3] px-3 py-4">
+              <Text className="text-base text-[#1a3d32]">{itemLabel(i)}</Text>
+            </View>
+          ))
+        )}
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-[#f4f6f3]">
       <ScrollView contentContainerClassName="gap-5 px-5 pb-6 pt-4">
@@ -60,52 +107,45 @@ export default function CompartmentsScreen() {
 
         <Text className="text-2xl font-bold text-[#1a3d32]">Side view</Text>
 
-        <View className="h-[380px] flex-row gap-3">
-          {/* Front pocket */}
-          <View className="flex-1 gap-3 rounded-3xl border border-[#dde3dd] bg-white p-3">
-            <Text className="text-base font-bold text-[#1a3d32]">
-              Front pocket
-            </Text>
-            {FRONT.map((i) => (
-              <Pressable
-                key={i}
-                className="rounded-xl bg-[#dfece3] px-3 py-4 active:opacity-70"
-              >
-                <Text className="text-base text-[#1a3d32]">{i}</Text>
-              </Pressable>
-            ))}
-            <View className="flex-1" />
-            <Text className="text-sm text-[#1a7259]">Just moved</Text>
+        <View className="min-h-[380px] flex-row gap-3">
+          {leftPocket && renderPocket(leftPocket)}
+
+          {/* Main: one box per item, top layer first */}
+          <View className="flex-1 gap-3 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-3">
+            <Text className="text-base font-bold text-[#1a3d32]">Main</Text>
+            {mainItems.length === 0 ? (
+              <Text className="text-base text-[#5b7568]">Empty</Text>
+            ) : (
+              mainItems.map((i) => {
+                const style =
+                  LAYER_STYLES[
+                    Math.min(Math.max(i.placement?.layer ?? 1, 1), 3) - 1
+                  ];
+                return (
+                  <View
+                    key={i.id}
+                    className={`justify-center rounded-xl px-3 py-4 ${style.bg}`}
+                  >
+                    <Text className={`text-base ${style.text}`}>
+                      {itemLabel(i)}
+                    </Text>
+                  </View>
+                );
+              })
+            )}
           </View>
 
-          {/* Main */}
-          <View className="flex-1 gap-3 rounded-3xl bg-[#1a3d32] p-3">
-            <Text className="text-base font-bold text-white">Main</Text>
-            {MAIN.map((i) => (
-              <Pressable
-                key={i.label}
-                className={`justify-center rounded-xl px-3 active:opacity-70 ${i.bg} ${i.h}`}
-              >
-                <Text className={`text-base ${i.text}`}>{i.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Lid pocket */}
-          <View className="flex-1 gap-3 rounded-3xl border border-[#dde3dd] bg-[#e8ece6] p-3">
-            <Text className="text-base font-bold text-[#1a3d32]">
-              Lid pocket
-            </Text>
-            <Text className="text-base text-[#6b8577]">Empty</Text>
-          </View>
+          {otherPockets.length > 0 && (
+            <View className="flex-1 gap-3">{otherPockets.map(renderPocket)}</View>
+          )}
         </View>
 
         <Text className="text-base text-[#6b8577]">
-          Placed automatically. Tap an item to adjust if needed.
+          Items are placed automatically from your list.
         </Text>
 
         <View className="overflow-hidden rounded-3xl border border-[#dde3dd] bg-white">
-          {CHECKS.map((c, idx) => (
+          {checks.map((c, idx) => (
             <View
               key={c.label}
               className={`flex-row items-center justify-between px-5 py-5 ${
@@ -126,7 +166,9 @@ export default function CompartmentsScreen() {
 
         <Pressable
           className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/weight")}
+          onPress={() =>
+            router.navigate({ pathname: "/screens/weight", params: { tripId } })
+          }
         >
           <Text className="text-xl font-bold text-white">
             Next: check weight

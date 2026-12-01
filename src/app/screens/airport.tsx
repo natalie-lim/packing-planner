@@ -1,15 +1,18 @@
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const ITEMS = [
-  { name: "Laptop", detail: "Bottom · 2 layers down → front pocket" },
-  {
-    name: "Liquids (toiletries)",
-    detail: "Bottom · 2 layers down → front pocket",
-  },
-];
+import { useTrip } from "@/hooks/use-trip";
+import {
+  accessibleSpot,
+  describePlacement,
+  isBuried,
+  itemLabel,
+} from "@/lib/placement";
+import { savePlacements } from "@/services/items";
+import { ScreenStatus } from "../components/screen-status";
 
 function ScannerIllustration() {
   return (
@@ -24,6 +27,42 @@ function ScannerIllustration() {
 }
 
 export default function AirportScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const { uid, trip, items, loading, error } = useTrip(tripId);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  if (!trip) return <ScreenStatus error={loading ? null : error} />;
+
+  // Laptop and liquids have to come out at security.
+  const security = items.filter((i) => i.flags?.laptop || i.flags?.liquid);
+  const buried = security.filter((i) => isBuried(i.placement, trip));
+  const spot = accessibleSpot(trip);
+  const spotLabel =
+    trip.compartments.find((c) => c.id === spot.compartmentId)?.label ?? "";
+
+  const goNext = () =>
+    router.navigate({ pathname: "/screens/compartments", params: { tripId } });
+
+  const moveAll = async () => {
+    if (!uid || !tripId || moving) return;
+    setMoving(true);
+    setMoveError(null);
+    try {
+      await savePlacements(
+        uid,
+        tripId,
+        buried.map((i) => ({ id: i.id, placement: spot })),
+      );
+      goNext();
+    } catch (e) {
+      console.warn("move failed", e);
+      setMoveError("Couldn't move the items. Please try again.");
+    } finally {
+      setMoving(false);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-[#f4f6f3]">
       <ScrollView contentContainerClassName="gap-5 px-6 pb-6 pt-4">
@@ -62,51 +101,111 @@ export default function AirportScreen() {
           Take out your laptop and liquids
         </Text>
 
-        <View className="gap-3 rounded-3xl border border-[#ecd9b0] bg-[#faefd9] p-4">
-          <View className="flex-row items-center gap-3">
-            <View className="h-8 w-8 items-center justify-center rounded-lg bg-[#a8702a]">
-              <Text className="font-bold text-white">!</Text>
-            </View>
-            <Text className="text-lg font-bold text-[#8a5a1c]">
-              2 items are under your clothes
+        {security.length === 0 ? (
+          <View className="rounded-xl bg-white px-5 py-4">
+            <Text className="text-lg text-[#5b7568]">
+              No laptop or liquids in this trip&apos;s list.
             </Text>
           </View>
-          {ITEMS.map((i) => (
-            <View
-              key={i.name}
-              className="gap-1 rounded-2xl bg-[#fffaf0] px-4 py-3"
-            >
-              <Text className="text-lg font-bold text-[#1a3d32]">{i.name}</Text>
-              <Text className="text-base text-[#8a6a3c]">{i.detail}</Text>
+        ) : (
+          <View
+            className={`gap-3 rounded-3xl border p-4 ${
+              buried.length > 0
+                ? "border-[#ecd9b0] bg-[#faefd9]"
+                : "border-[#c3dccb] bg-[#e1ede4]"
+            }`}
+          >
+            <View className="flex-row items-center gap-3">
+              <View
+                className={`h-8 w-8 items-center justify-center rounded-lg ${
+                  buried.length > 0 ? "bg-[#a8702a]" : "bg-[#1a7259]"
+                }`}
+              >
+                <Text className="font-bold text-white">
+                  {buried.length > 0 ? "!" : "✓"}
+                </Text>
+              </View>
+              <Text
+                className={`flex-1 text-lg font-bold ${
+                  buried.length > 0 ? "text-[#8a5a1c]" : "text-[#1a3d32]"
+                }`}
+              >
+                {buried.length > 0
+                  ? `${buried.length} ${buried.length === 1 ? "item is" : "items are"} under your clothes`
+                  : "Everything is easy to reach"}
+              </Text>
             </View>
-          ))}
-        </View>
+            {security.map((i) => (
+              <View
+                key={i.id}
+                className="gap-1 rounded-2xl bg-[#fffaf0] px-4 py-3"
+              >
+                <Text className="text-lg font-bold text-[#1a3d32]">
+                  {itemLabel(i)}
+                </Text>
+                <Text className="text-base text-[#8a6a3c]">
+                  {describePlacement(i.placement, trip)}
+                  {isBuried(i.placement, trip) && spotLabel
+                    ? ` → ${spotLabel}`
+                    : ""}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
-        <View className="gap-2">
-          <Text className="text-lg font-bold text-[#1a3d32]">
-            One tap moves both. No dragging needed.
-          </Text>
-          <Text className="text-base text-[#6b8577]">
-            You can review their placement on the next screen.
-          </Text>
-        </View>
+        {buried.length > 0 && (
+          <View className="gap-2">
+            <Text className="text-lg font-bold text-[#1a3d32]">
+              One tap moves {buried.length === 1 ? "it" : "them all"}. No
+              dragging needed.
+            </Text>
+            <Text className="text-base text-[#6b8577]">
+              You can review their placement on the next screen.
+            </Text>
+          </View>
+        )}
 
         <View className="h-4" />
 
-        <Pressable
-          className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/compartments")}
-        >
-          <Text className="text-xl font-bold text-white">
-            Move both to accessible pockets
+        {moveError && (
+          <Text className="text-center text-base text-[#8a5a1c]">
+            {moveError}
           </Text>
-        </Pressable>
-        <Pressable
-          className="items-center active:opacity-70"
-          onPress={() => router.navigate("/screens/weight")}
-        >
-          <Text className="text-lg text-[#6b8577]">Skip this step</Text>
-        </Pressable>
+        )}
+        {buried.length > 0 ? (
+          <>
+            <Pressable
+              className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
+              disabled={moving}
+              onPress={moveAll}
+            >
+              <Text className="text-xl font-bold text-white">
+                {moving
+                  ? "Moving…"
+                  : `Move ${buried.length === 1 ? "it" : "all"} to ${spotLabel || "an accessible spot"}`}
+              </Text>
+            </Pressable>
+            <Pressable
+              className="items-center active:opacity-70"
+              onPress={() =>
+                router.navigate({
+                  pathname: "/screens/weight",
+                  params: { tripId },
+                })
+              }
+            >
+              <Text className="text-lg text-[#6b8577]">Skip this step</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Pressable
+            className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
+            onPress={goNext}
+          >
+            <Text className="text-xl font-bold text-white">Next</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

@@ -3,13 +3,19 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { subscribeActivities, type Activity } from "@/services/activities";
+import { autoPack } from "@/lib/autoPack";
 import { ensureUser } from "@/lib/firebase";
 import {
   getOrCreateCurrentTripId,
   subscribeTrip,
   type Trip,
 } from "@/services/addtrips";
-import { subscribeItems, type PackedItem } from "@/services/items";
+import {
+  savePlacements,
+  subscribeItems,
+  type PackedItem,
+} from "@/services/items";
 import { Layers, type ItemForLayers } from "../components/layers";
 import { Nav } from "../components/nav";
 
@@ -18,9 +24,27 @@ export default function PackScreen() {
   const [uid, setUid] = useState<string | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [storedItems, setStoredItems] = useState<PackedItem[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const tripId = params.tripId;
+  const [packing, setPacking] = useState(false);
+  const [packError, setPackError] = useState<string | null>(null);
+
+  const packAndRehearse = async () => {
+    if (!uid || !tripId || packing) return;
+    setPacking(true);
+    setPackError(null);
+    try {
+      await savePlacements(uid, tripId, autoPack(storedItems, activities));
+      router.navigate({ pathname: "/screens/airport", params: { tripId } });
+    } catch (e) {
+      console.warn("autoPack failed", e);
+      setPackError("Couldn't save the packing plan. Please try again.");
+    } finally {
+      setPacking(false);
+    }
+  };
 
   // No tripId in the URL (e.g. right after login): open the latest trip.
   useEffect(() => {
@@ -61,9 +85,16 @@ export default function PackScreen() {
       },
       onError,
     );
+    const unsubActivities = subscribeActivities(
+      uid,
+      tripId,
+      setActivities,
+      onError,
+    );
     return () => {
       unsubTrip();
       unsubItems();
+      unsubActivities();
     };
   }, [uid, tripId]);
 
@@ -184,12 +215,18 @@ export default function PackScreen() {
           </View>
         </View>
 
+        {packError && (
+          <Text className="text-center text-base text-[#8a5a1c]">
+            {packError}
+          </Text>
+        )}
         <Pressable
           className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() => router.navigate("/screens/airport")}
+          disabled={packing || !uid || !tripId}
+          onPress={packAndRehearse}
         >
           <Text className="text-xl font-bold text-white">
-            Auto-pack & rehearse
+            {packing ? "Packing…" : "Auto-pack & rehearse"}
           </Text>
         </Pressable>
       </ScrollView>

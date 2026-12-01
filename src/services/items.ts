@@ -1,4 +1,5 @@
 import {
+  arrayRemove,
   collection,
   doc,
   increment,
@@ -122,6 +123,54 @@ export async function addItem(
 
   await batch.commit();
   return itemRef.id;
+}
+
+/** Saves item placements (from autoPack) in one batch. */
+export async function savePlacements(
+  uid: string,
+  tripId: string,
+  placements: {
+    id: string;
+    placement: { compartmentId: string; layer: number };
+  }[],
+): Promise<void> {
+  const batch = writeBatch(db);
+  for (const { id, placement } of placements) {
+    batch.update(doc(itemsCollection(uid, tripId), id), { placement });
+  }
+  batch.update(doc(db, "users", uid, "trips", tripId), {
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
+/** Deletes items and takes their weight off the trip total, in one batch. */
+export async function removeItems(
+  uid: string,
+  tripId: string,
+  items: Pick<PackedItem, "id" | "quantity" | "weightLbsEach">[],
+  activities: { id: string; itemIds: string[] }[] = [],
+): Promise<void> {
+  if (items.length === 0) return;
+  const batch = writeBatch(db);
+  let removedWeight = 0;
+  for (const item of items) {
+    batch.delete(doc(itemsCollection(uid, tripId), item.id));
+    removedWeight += item.quantity * item.weightLbsEach;
+  }
+  const removedIds = items.map((i) => i.id);
+  for (const activity of activities) {
+    if (!activity.itemIds.some((id) => removedIds.includes(id))) continue;
+    batch.update(
+      doc(db, "users", uid, "trips", tripId, "activities", activity.id),
+      { itemIds: arrayRemove(...removedIds) },
+    );
+  }
+  batch.update(doc(db, "users", uid, "trips", tripId), {
+    totalWeightLbs: increment(-removedWeight),
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 /** Live-updating list of items in a trip. Returns an unsubscribe function. */

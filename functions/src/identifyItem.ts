@@ -31,7 +31,7 @@ export const identifyItem = onCall(
           input_schema: {
             type: "object",
             properties: {
-              name: { type: "string" },
+              name: { type: "string", description: "Item name, at most 5 words" },
               category: {
                 type: "string",
                 enum: [
@@ -80,7 +80,7 @@ export const identifyItem = onCall(
             },
             {
               type: "text",
-              text: "Identify the single main item to pack. Estimate its typical weight.",
+              text: "Identify the single main item to pack. Estimate its typical weight. Name it in 5 words or fewer.",
             },
           ],
         },
@@ -90,6 +90,9 @@ export const identifyItem = onCall(
     const out = res.content.find((b) => b.type === "tool_use");
     if (!out || out.type !== "tool_use")
       throw new HttpsError("internal", "No result");
-    return out.input; // { name, category, quantity, weightLbsEach, laptop, liquid }
+    // Models can ignore schema hints, so enforce the 5-word limit here too.
+    const result = out.input as { name?: unknown } & Record<string, unknown>;
+    const name = String(result.name ?? "").trim().split(/\s+/).slice(0, 5).join(" ");
+    return { ...result, name: name || "Unknown item" }; // { name, category, quantity, weightLbsEach, laptop, liquid }
   },
 );
