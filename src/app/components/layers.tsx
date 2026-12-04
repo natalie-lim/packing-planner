@@ -163,17 +163,18 @@ export function Layers({
           return (
             <View
               key={row.id}
-              className="h-16 flex-row items-center justify-between rounded-xl px-4"
+              className="min-h-16 flex-row items-center justify-between gap-2 rounded-xl px-4 py-3"
               style={{ backgroundColor }}
             >
               <Text
-                className="text-lg font-bold"
+                className="flex-1 text-lg font-bold"
                 style={{ color: rowTextColor }}
+                numberOfLines={3}
               >
                 {row.kind === "layer" ? `${row.layer} · ` : ""}
                 {row.label}
               </Text>
-              <Text className="w-20 text-sm" style={{ color: rowTextColor }}>
+              <Text className="w-16 text-right text-sm" style={{ color: rowTextColor }}>
                 {row.position}
               </Text>
             </View>

@@ -16,6 +16,8 @@ import {
   subscribeItems,
   type PackedItem,
 } from "@/services/items";
+import { MovePicker } from "@/components/move-picker";
+import { itemLabel } from "@/lib/placement";
 import { Layers, type ItemForLayers } from "../components/layers";
 import { Nav } from "../components/nav";
 
@@ -30,6 +32,20 @@ export default function PackScreen() {
   const tripId = params.tripId;
   const [packing, setPacking] = useState(false);
   const [packError, setPackError] = useState<string | null>(null);
+  // Place an unpacked item by hand before auto-packing. (Added with help from Claude, Anthropic.)
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const placeItem = async (placement: { compartmentId: string; layer: number }) => {
+    if (!uid || !tripId || !selectedId) return;
+    setPlaceError(null);
+    try {
+      await savePlacements(uid, tripId, [{ id: selectedId, placement }]);
+      setSelectedId(null);
+    } catch (e) {
+      console.warn("place failed", e);
+      setPlaceError("Couldn't place that item. Please try again.");
+    }
+  };
 
   const packAndRehearse = async () => {
     if (!uid || !tripId || packing) return;
@@ -140,23 +156,50 @@ export default function PackScreen() {
         {trip && <Layers trip={trip} items={items} />}
 
         <Text className="text-xl font-bold text-[#1a3d32]">Not packed yet</Text>
-        <View className="rounded-xl bg-white px-5 py-4">
-          <Text className="text-lg text-[#5b7568]">
-            {loadingItems
-              ? "Loading items…"
-              : itemsError
-                ? itemsError
-                : unpackedItems.length > 0
-                  ? unpackedItems
-                      .map((item) =>
-                        item.quantity > 1
-                          ? `${item.name} ×${item.quantity}`
-                          : item.name,
-                      )
-                      .join("  ·  ")
+        <View className="gap-3 rounded-xl bg-white px-5 py-4">
+          {loadingItems || itemsError || unpackedItems.length === 0 ? (
+            <Text className="text-lg text-[#5b7568]">
+              {loadingItems
+                ? "Loading items…"
+                : itemsError
+                  ? itemsError
                   : "No unpacked items"}
-          </Text>
+            </Text>
+          ) : (
+            <>
+              <View className="flex-row flex-wrap gap-2">
+                {unpackedItems.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${itemLabel(item)}, tap to place`}
+                    onPress={() => setSelectedId(item.id === selectedId ? null : item.id)}
+                    className={`rounded-full px-4 py-2 active:opacity-70 ${
+                      item.id === selectedId
+                        ? "border-2 border-[#1a7259] bg-[#dfece3]"
+                        : "bg-[#eef3ee]"
+                    }`}
+                  >
+                    <Text className="text-base text-[#1a3d32]">{itemLabel(item)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text className="text-sm text-[#6b8577]">
+                Tap an item to place it yourself, or let auto-pack do it.
+              </Text>
+            </>
+          )}
         </View>
+        {trip && selectedId && (
+          <MovePicker
+            itemName={itemLabel(unpackedItems.find((i) => i.id === selectedId) ?? { name: "item", quantity: 1 })}
+            current={null}
+            trip={trip}
+            onPick={placeItem}
+            onCancel={() => setSelectedId(null)}
+            error={placeError}
+          />
+        )}
 
         <Pressable
           className="gap-2 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-5 active:opacity-80"

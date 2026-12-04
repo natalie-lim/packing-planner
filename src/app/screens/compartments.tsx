@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTrip } from "@/hooks/use-trip";
-import { isBuried, itemLabel } from "@/lib/placement";
+import { describePlacement, isBuried, itemLabel } from "@/lib/placement";
+import { savePlacements } from "@/services/items";
 import { ScreenStatus } from "../components/screen-status";
 
 const LAYER_STYLES = [
@@ -14,7 +16,11 @@ const LAYER_STYLES = [
 
 export default function CompartmentsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
-  const { trip, items, loading, error } = useTrip(tripId);
+  const { uid, trip, items, loading, error } = useTrip(tripId);
+  // Manual adjustment: tap an item, then pick where it goes.
+  // (Added with help from Claude, Anthropic.)
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   if (!trip) return <ScreenStatus error={loading ? null : error} />;
 
@@ -52,6 +58,46 @@ export default function CompartmentsScreen() {
     },
   ].filter((c): c is { label: string; ok: boolean } => !!c);
 
+  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const spots = trip.compartments.flatMap((c) =>
+    c.id === "main"
+      ? (c.layers ?? []).map((_, idx, arr) => {
+          const layer = arr.length - idx; // top layer first
+          return {
+            key: `main:${layer}`,
+            label: describePlacement({ compartmentId: "main", layer }, trip),
+            placement: { compartmentId: "main", layer },
+          };
+        })
+      : [{ key: `${c.id}:1`, label: c.label, placement: { compartmentId: c.id, layer: 1 } }],
+  );
+  const moveTo = async (placement: { compartmentId: string; layer: number }) => {
+    if (!uid || !tripId || !selected) return;
+    setMoveError(null);
+    try {
+      await savePlacements(uid, tripId, [{ id: selected.id, placement }]);
+      setSelectedId(null);
+    } catch (e) {
+      console.warn("move failed", e);
+      setMoveError("Couldn't move that item. Please try again.");
+    }
+  };
+  const itemBox = (i: (typeof items)[number], bg: string) => (
+    <Pressable
+      key={i.id}
+      accessibilityRole="button"
+      accessibilityLabel={`${itemLabel(i)}, tap to move`}
+      onPress={() => setSelectedId(i.id === selectedId ? null : i.id)}
+      className={`rounded-xl px-3 py-4 active:opacity-70 ${bg} ${
+        i.id === selectedId ? "border-2 border-[#1a7259]" : ""
+      }`}
+    >
+      <Text className="text-base text-[#1a3d32]" numberOfLines={3}>
+        {itemLabel(i)}
+      </Text>
+    </Pressable>
+  );
+
   const renderPocket = (c: { id: string; label: string }) => {
     const list = itemsIn(c.id);
     return (
@@ -63,11 +109,7 @@ export default function CompartmentsScreen() {
         {list.length === 0 ? (
           <Text className="text-base text-[#6b8577]">Empty</Text>
         ) : (
-          list.map((i) => (
-            <View key={i.id} className="rounded-xl bg-[#dfece3] px-3 py-4">
-              <Text className="text-base text-[#1a3d32]">{itemLabel(i)}</Text>
-            </View>
-          ))
+          list.map((i) => itemBox(i, "bg-[#dfece3]"))
         )}
       </View>
     );
@@ -121,16 +163,7 @@ export default function CompartmentsScreen() {
                   LAYER_STYLES[
                     Math.min(Math.max(i.placement?.layer ?? 1, 1), 3) - 1
                   ];
-                return (
-                  <View
-                    key={i.id}
-                    className={`justify-center rounded-xl px-3 py-4 ${style.bg}`}
-                  >
-                    <Text className={`text-base ${style.text}`}>
-                      {itemLabel(i)}
-                    </Text>
-                  </View>
-                );
+                return itemBox(i, style.bg);
               })
             )}
           </View>
@@ -140,9 +173,45 @@ export default function CompartmentsScreen() {
           )}
         </View>
 
-        <Text className="text-base text-[#6b8577]">
-          Items are placed automatically from your list.
-        </Text>
+        {selected ? (
+          <View className="gap-3 rounded-3xl border border-[#b9d6c3] bg-white p-4">
+            <Text className="text-lg font-bold text-[#1a3d32]">
+              Move {itemLabel(selected)} to…
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {spots.map((spot) => {
+                const current =
+                  selected.placement?.compartmentId === spot.placement.compartmentId &&
+                  selected.placement?.layer === spot.placement.layer;
+                return (
+                  <Pressable
+                    key={spot.key}
+                    disabled={current}
+                    onPress={() => moveTo(spot.placement)}
+                    className={`rounded-full px-4 py-3 active:opacity-70 ${
+                      current ? "bg-[#dde3dd]" : "bg-[#dfece3]"
+                    }`}
+                  >
+                    <Text className="text-base text-[#1a3d32]">
+                      {spot.label}
+                      {current ? " (here)" : ""}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {moveError && (
+              <Text className="text-base text-[#8a5a1c]">{moveError}</Text>
+            )}
+            <Pressable onPress={() => setSelectedId(null)} className="active:opacity-70">
+              <Text className="text-base text-[#1a7259] underline">Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text className="text-base text-[#6b8577]">
+            Placed automatically from your list. Tap an item to adjust if needed.
+          </Text>
+        )}
 
         <View className="overflow-hidden rounded-3xl border border-[#dde3dd] bg-white">
           {checks.map((c, idx) => (

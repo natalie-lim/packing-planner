@@ -6,6 +6,7 @@ type PackableItem = {
   weightLbsEach: number;
   flags?: { laptop?: boolean; liquid?: boolean };
   neededFor?: string[];
+  placement?: Placement | null;
 };
 
 /** users/{uid}/trips/{tripId}/activities/{activityId} (only what packing needs). */
@@ -46,7 +47,15 @@ export function autoPack(
   capacity: Record<string, number> = DEFAULT_CAPACITY,
 ): { id: string; placement: Placement }[] {
   const used = new Map<string, number>();
-  const sorted = [...items].sort(
+  // Items the user already placed by hand stay put; they just use up space.
+  // (Added with help from Claude, Anthropic.)
+  for (const item of items) {
+    if (item.placement) {
+      const k = spotKey(item.placement);
+      used.set(k, (used.get(k) ?? 0) + item.quantity);
+    }
+  }
+  const sorted = items.filter((i) => !i.placement).sort(
     (a, b) =>
       deadline(a, activities) - deadline(b, activities) ||
       a.weightLbsEach - b.weightLbsEach, // heavier → later → lower

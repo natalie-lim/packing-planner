@@ -36,3 +36,32 @@ export function describePlacement(
 
 export const itemLabel = (item: { name: string; quantity: number }) =>
   item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name;
+
+/** Every place an item can go, top/most reachable first. (Added with help from Claude, Anthropic.) */
+export function allSpots(trip: TripShape): { key: string; label: string; placement: Placement }[] {
+  return trip.compartments.flatMap((c) =>
+    c.id === "main"
+      ? (c.layers ?? []).map((_, idx, arr) => {
+          const layer = arr.length - idx;
+          const placement = { compartmentId: "main", layer };
+          return { key: `main:${layer}`, label: describePlacement(placement, trip), placement };
+        })
+      : [{ key: `${c.id}:1`, label: c.label, placement: { compartmentId: c.id, layer: 1 } }],
+  );
+}
+
+const LIQUID_WORDS = [
+  "water", "bottle", "shampoo", "conditioner", "lotion", "sunscreen", "toothpaste",
+  "gel", "perfume", "cologne", "spray", "mouthwash", "solution", "serum", "cream",
+  "face wash", "body wash", "hair oil", "liquid", "soap", "makeup remover", "toner", "drink", "juice",
+];
+const LAPTOP_WORDS = ["laptop", "macbook", "chromebook", "ipad", "tablet"];
+
+/** Best guess at airport flags from an item's name; the user can always change them. */
+export function guessFlags(name: string): { laptop: boolean; liquid: boolean } {
+  const n = name.toLowerCase();
+  return {
+    laptop: LAPTOP_WORDS.some((w) => n.includes(w)),
+    liquid: LIQUID_WORDS.some((w) => n.includes(w)),
+  };
+}

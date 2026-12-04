@@ -4,10 +4,12 @@ import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ensureUser } from "@/lib/firebase";
+import { guessFlags } from "@/lib/placement";
 import { addItem } from "@/services/items";
 
 const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "N/A"];
 const CLOTHING = ["clothes", "shoes"];
+const CATEGORIES = ["clothes", "shoes", "toiletries", "electronics", "documents", "other"];
 
 export default function ConfirmItemScreen() {
   // Prefilled from the photo analysis (see takephoto.tsx); blank when entering manually.
@@ -28,6 +30,26 @@ export default function ConfirmItemScreen() {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [qty, setQty] = useState(Math.max(1, Number(params.quantity) || 1));
   const [weight, setWeight] = useState(params.weightLbsEach ?? "0.44");
+  // Airport flags: from the AI when there is a photo, else guessed from the name.
+  // The user can always flip them. (Added with help from Claude, Anthropic.)
+  const fromAi = params.laptop !== undefined || params.liquid !== undefined;
+  const initialGuess = guessFlags(params.name ?? "");
+  const [flagsTouched, setFlagsTouched] = useState(false);
+  const [laptop, setLaptop] = useState(
+    params.laptop === "true" || initialGuess.laptop,
+  );
+  const [liquid, setLiquid] = useState(
+    params.liquid === "true" || initialGuess.liquid,
+  );
+  const [category, setCategory] = useState(params.category ?? "other");
+  const onNameChange = (text: string) => {
+    setItem(text);
+    if (!flagsTouched) {
+      const g = guessFlags(text);
+      setLaptop((v) => (fromAi ? v || g.laptop : g.laptop));
+      setLiquid((v) => (fromAi ? v || g.liquid : g.liquid));
+    }
+  };
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -48,11 +70,8 @@ export default function ConfirmItemScreen() {
         weightLbsEach: Number.isFinite(parseFloat(weight))
           ? parseFloat(weight)
           : 0,
-        category: params.category,
-        flags: {
-          laptop: params.laptop === "true",
-          liquid: params.liquid === "true",
-        },
+        category,
+        flags: { laptop, liquid },
       });
       router.navigate({
         pathname: "/screens/pack",
@@ -97,7 +116,9 @@ export default function ConfirmItemScreen() {
           <Text className="text-base font-bold text-[#1a3d32]">Item</Text>
           <TextInput
             value={item}
-            onChangeText={setItem}
+            onChangeText={onNameChange}
+            placeholder="e.g. Shampoo"
+            placeholderTextColor="#8aa396"
             className="rounded-2xl border border-[#c3dccb] bg-[#eef3ee] px-4 py-4 text-lg text-[#1a3d32]"
           />
         </View>
@@ -158,6 +179,56 @@ export default function ConfirmItemScreen() {
             ))}
           </View>
         )}
+
+        <View className="gap-2">
+          <Text className="text-base font-bold text-[#1a3d32]">Category</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {CATEGORIES.map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => setCategory(c)}
+                className={`rounded-xl px-4 py-2 ${c === category ? "bg-[#1a7259]" : "bg-[#dfece3]"}`}
+              >
+                <Text className={c === category ? "font-bold text-white" : "text-[#1a3d32]"}>
+                  {c[0].toUpperCase() + c.slice(1)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View className="gap-2">
+          <Text className="text-base font-bold text-[#1a3d32]">
+            Take out at airport security?
+          </Text>
+          <View className="flex-row gap-2">
+            {[
+              { label: "Liquid", on: liquid, set: setLiquid },
+              { label: "Laptop / tablet", on: laptop, set: setLaptop },
+            ].map((f) => (
+              <Pressable
+                key={f.label}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: f.on }}
+                onPress={() => {
+                  setFlagsTouched(true);
+                  f.set(!f.on);
+                }}
+                className={`flex-1 items-center rounded-2xl border px-3 py-3 ${
+                  f.on ? "border-[#1a7259] bg-[#1a7259]" : "border-[#c3dccb] bg-[#eef3ee]"
+                }`}
+              >
+                <Text className={f.on ? "font-bold text-white" : "text-[#1a3d32]"}>
+                  {f.on ? "✓ " : ""}
+                  {f.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text className="text-sm text-[#5b7568]">
+            These items get packed where you can reach them at security.
+          </Text>
+        </View>
 
         <View className="gap-2">
           <Text className="text-base font-bold text-[#1a3d32]">

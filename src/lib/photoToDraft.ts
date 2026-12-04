@@ -48,8 +48,14 @@ export async function photoToDraft(photoUri: string): Promise<ItemDraft> {
   );
   const { data } = await identify({ imageBase64: saved.base64 });
 
+  // Keep names short even if the deployed function returns a long one.
+  // (Added with help from Claude, Anthropic.)
+  const shortName =
+    String(data.name ?? "").trim().split(/\s+/).slice(0, 5).join(" ") ||
+    "Unknown item";
+
   return {
-    name: data.name,
+    name: shortName,
     category: data.category,
     quantity: Math.max(1, Math.round(data.quantity) || 1),
     weightLbsEach: Math.max(0, Number(data.weightLbsEach) || 0),
