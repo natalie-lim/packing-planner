@@ -49,11 +49,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           className="flex-1 items-center justify-center"
         >
           <View className="w-full max-w-[320px] gap-3">
-            <Text className="mb-4 text-center text-4xl font-semibold text-[#d3e6d8]">
+            <Text className="mb-4 text-center text-4xl text-[#d3e6d8]" style={{ fontFamily: "IBMPlexSans_600SemiBold" }}>
               {isSignUp ? "Sign up" : "Log in"}
             </Text>
             {isSignUp && (
               <TextInput
+                style={{ fontFamily: "IBMPlexSans_400Regular" }}
                 className={inputClass}
                 placeholder="Name"
                 placeholderTextColor="#8fb09b"
@@ -64,6 +65,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               />
             )}
             <TextInput
+                style={{ fontFamily: "IBMPlexSans_400Regular" }}
               className={inputClass}
               placeholder="Email"
               placeholderTextColor="#8fb09b"
@@ -76,6 +78,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               onChangeText={setEmail}
             />
             <TextInput
+                style={{ fontFamily: "IBMPlexSans_400Regular" }}
               className={inputClass}
               placeholder="Password"
               placeholderTextColor="#8fb09b"
@@ -88,7 +91,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               onSubmitEditing={submit}
             />
             {error && (
-              <Text className="text-center text-[#f2b8b5]">{error}</Text>
+              <Text className="text-center text-[#f2b8b5]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>{error}</Text>
             )}
             <Pressable
               disabled={busy}
@@ -98,7 +101,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               {busy ? (
                 <ActivityIndicator color="#23423a" />
               ) : (
-                <Text className="text-lg font-semibold text-[#23423a]">
+                <Text className="text-lg text-[#23423a]" style={{ fontFamily: "IBMPlexSans_600SemiBold" }}>
                   {isSignUp ? "Create account" : "Log in"}
                 </Text>
               )}
@@ -109,7 +112,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               }
               className="items-center py-2"
             >
-              <Text className="text-[#d3e6d8]">
+              <Text className="text-[#d3e6d8]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>
                 {isSignUp
                   ? "Already have an account? Log in"
                   : "No account yet? Sign up"}

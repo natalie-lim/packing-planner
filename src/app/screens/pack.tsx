@@ -1,280 +1,352 @@
+// Pack: the suitcase, what isn't packed yet, and two separate actions:
+// Add items (camera) and Auto-pack (rearranges in place, with Undo).
+// Rehearsing lives in its own tab. (Redesigned with help from Claude, Anthropic.)
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ArrowDownToLine, Camera, Check, History, Info, PackageOpen, PenLine } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { subscribeActivities, type Activity } from "@/services/activities";
-import { autoPack } from "@/lib/autoPack";
+import { useTrip } from "@/hooks/use-trip";
+import { dayLabel, tripRange } from "@/lib/dates";
+import { autoPack, type Placement } from "@/lib/autoPack";
 import { ensureUser } from "@/lib/firebase";
-import {
-  getOrCreateCurrentTripId,
-  subscribeTrip,
-  type Trip,
-} from "@/services/addtrips";
-import {
-  savePlacements,
-  subscribeItems,
-  type PackedItem,
-} from "@/services/items";
-import { MovePicker } from "@/components/move-picker";
-import { itemLabel } from "@/lib/placement";
-import { Layers, type ItemForLayers } from "../components/layers";
-import { Nav } from "../components/nav";
+import { samePlacement } from "@/lib/placement";
+import { buildMoments, issueCount, totalWeight } from "@/lib/rehearse";
+import { getOrCreateCurrentTripId, setFrontPocket } from "@/services/addtrips";
+import { removeItems, savePlacements, type PackedItem } from "@/services/items";
+import { addPastItems } from "@/services/library";
+import { BagGuide } from "@/ui/bag-guide";
+import { DragArea, Draggable, useDropZone } from "@/ui/drag";
+import { Button } from "@/ui/buttons";
+import { TabHeader } from "@/ui/header";
+import { MoveSheet } from "@/ui/move-sheet";
+import { PastItemsSheet } from "@/ui/past-items-sheet";
+import { Press } from "@/ui/press";
+import { ItemChip, Suitcase, type Mark } from "@/ui/suitcase";
+import { TabBar } from "@/ui/tabbar";
+import { T } from "@/ui/text";
+import { C } from "@/ui/theme";
+import { WeightCard } from "@/ui/weight-card";
+import { ScreenStatus } from "../components/screen-status";
+
+type Undo = { message: string; previous: { id: string; placement: Placement | null }[] };
 
 export default function PackScreen() {
-  const params = useLocalSearchParams<{ tripId?: string }>();
-  const [uid, setUid] = useState<string | null>(null);
-  const [trip, setTrip] = useState<Trip | null>(null);
-  const [storedItems, setStoredItems] = useState<PackedItem[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [loadingItems, setLoadingItems] = useState(true);
-  const [itemsError, setItemsError] = useState<string | null>(null);
-  const tripId = params.tripId;
-  const [packing, setPacking] = useState(false);
-  const [packError, setPackError] = useState<string | null>(null);
-  // Place an unpacked item by hand before auto-packing. (Added with help from Claude, Anthropic.)
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [placeError, setPlaceError] = useState<string | null>(null);
-  const placeItem = async (placement: { compartmentId: string; layer: number }) => {
-    if (!uid || !tripId || !selectedId) return;
-    setPlaceError(null);
-    try {
-      await savePlacements(uid, tripId, [{ id: selectedId, placement }]);
-      setSelectedId(null);
-    } catch (e) {
-      console.warn("place failed", e);
-      setPlaceError("Couldn't place that item. Please try again.");
-    }
-  };
-
-  const packAndRehearse = async () => {
-    if (!uid || !tripId || packing) return;
-    setPacking(true);
-    setPackError(null);
-    try {
-      await savePlacements(uid, tripId, autoPack(storedItems, activities));
-      router.navigate({ pathname: "/screens/airport", params: { tripId } });
-    } catch (e) {
-      console.warn("autoPack failed", e);
-      setPackError("Couldn't save the packing plan. Please try again.");
-    } finally {
-      setPacking(false);
-    }
-  };
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const { uid, trip, items, activities, loading, error } = useTrip(tripId);
+  const [selected, setSelected] = useState<PackedItem | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const [newIds, setNewIds] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // No tripId in the URL (e.g. right after login): open the latest trip.
   useEffect(() => {
+    if (tripId) return;
     let cancelled = false;
     ensureUser()
-      .then(async (nextUid) => {
-        if (cancelled) return;
-        setUid(nextUid);
-        if (!tripId) {
-          const id = await getOrCreateCurrentTripId(nextUid);
-          if (!cancelled) router.setParams({ tripId: id });
-        }
-      })
-      .catch((error: Error) => {
-        if (cancelled) return;
-        setItemsError(error.message);
-        setLoadingItems(false);
-      });
+      .then((id) => getOrCreateCurrentTripId(id))
+      .then((id) => !cancelled && router.setParams({ tripId: id }))
+      .catch((e) => console.warn("open trip failed", e));
     return () => {
       cancelled = true;
     };
   }, [tripId]);
 
-  useEffect(() => {
-    if (!uid || !tripId) return;
-    const onError = (error: Error) => {
-      setItemsError(error.message);
-      setLoadingItems(false);
-    };
-    const unsubTrip = subscribeTrip(uid, tripId, setTrip, onError);
-    const unsubItems = subscribeItems(
-      uid,
-      tripId,
-      (nextItems) => {
-        setStoredItems(nextItems);
-        setLoadingItems(false);
-        setItemsError(null);
-      },
-      onError,
-    );
-    const unsubActivities = subscribeActivities(
-      uid,
-      tripId,
-      setActivities,
-      onError,
-    );
-    return () => {
-      unsubTrip();
-      unsubItems();
-      unsubActivities();
-    };
-  }, [uid, tripId]);
+  useEffect(() => () => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+  }, []);
 
-  const items: ItemForLayers[] = storedItems.map((item) => ({
-    id: item.id,
-    name: item.name,
-    category: item.category,
-    quantity: item.quantity,
-    flags: item.flags,
-    placement: item.placement ?? null,
-  }));
-  const unpackedItems = items.filter((item) => item.placement === null);
-  const totalWeightLb = storedItems.reduce(
-    (total, item) => total + item.weightLbsEach * item.quantity,
-    0,
-  );
-  const weightLimitLb = trip?.weightLimitLbs ?? 0;
-  const weightPercent =
-    weightLimitLb > 0
-      ? Math.min(100, (totalWeightLb / weightLimitLb) * 100)
-      : 0;
+  if (!trip) return <ScreenStatus error={!tripId || loading ? null : error} />;
+
+  const unpacked = items.filter((i) => !i.placement);
+  const total = totalWeight(items);
+  const badge = issueCount(buildMoments(trip, items, activities));
+  const marks: Record<string, Mark> = Object.fromEntries(newIds.map((id) => [id, "new" as Mark]));
+
+  const showUndo = (next: Undo, changedIds: string[]) => {
+    setUndo(next);
+    setNewIds(changedIds);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => {
+      setUndo(null);
+      setNewIds([]);
+    }, 8000);
+  };
+
+  const run = async (action: () => Promise<void>, failMessage: string) => {
+    if (!uid || !tripId || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+    } catch (e) {
+      console.warn(failMessage, e);
+      setActionError(failMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doAutoPack = () =>
+    run(async () => {
+      const plan = autoPack(items, activities, {
+        repackAll: true,
+        compartmentIds: trip.compartments.map((c) => c.id),
+      });
+      const changed = plan.filter((p) => {
+        const item = items.find((i) => i.id === p.id);
+        return !samePlacement(item?.placement, p.placement);
+      });
+      if (changed.length === 0) {
+        showUndo({ message: "Already packed the best way", previous: [] }, []);
+        return;
+      }
+      const previous = changed.map((p) => ({
+        id: p.id,
+        placement: items.find((i) => i.id === p.id)?.placement ?? null,
+      }));
+      await savePlacements(uid!, tripId!, changed);
+      const packedNew = previous.filter((p) => !p.placement).length;
+      const moved = changed.length - packedNew;
+      const parts = [
+        packedNew ? `Packed ${packedNew} ${packedNew === 1 ? "item" : "items"}` : "",
+        moved ? `${packedNew ? "moved" : "Moved"} ${moved}` : "",
+      ].filter(Boolean);
+      showUndo({ message: parts.join(" and "), previous }, changed.map((c) => c.id));
+    }, "Couldn't auto-pack. Please try again.");
+
+  const doUndo = () =>
+    run(async () => {
+      if (undo?.previous.length) await savePlacements(uid!, tripId!, undo.previous);
+      setUndo(null);
+      setNewIds([]);
+    }, "Couldn't undo. Please try again.");
+
+  const neededFor = (item: PackedItem) => {
+    const names = activities.filter((a) => a.itemIds.includes(item.id)).map((a) => `${a.title}, ${dayLabel(trip, a.day)}`);
+    return names.length ? `Needed for ${names.join("; ")}` : undefined;
+  };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#f4f6f3]" edges={["top", "bottom"]}>
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="px-6 pb-6 pt-4 gap-5"
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
+      <DragArea
+        style={{ flex: 1 }}
+        onDraggingChange={setDragging}
+        renderGhost={(item) => <ItemChip item={item} mark="new" />}
+        onDrop={(item, placement) => {
+          if (!placement ? !item.placement : samePlacement(item.placement, placement)) return;
+          run(() => savePlacements(uid!, tripId!, [{ id: item.id, placement }]), "Couldn't move that item. Please try again.");
+        }}
       >
-        <View className="gap-1">
-          <Text className="text-xs font-semibold uppercase tracking-[2px] text-[#6b8577]">
-            Packing planner
-          </Text>
-          <Text className="mt-2 text-base text-[#6b8577]">
-            {trip
-              ? `${trip.name} · ${trip.numDays} ${trip.numDays === 1 ? "day" : "days"}`
-              : "Loading trip…"}
-          </Text>
-          <Text className="text-5xl font-bold text-[#1a3d32]">Pack</Text>
-        </View>
+      <ScrollView scrollEnabled={!dragging} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 16 }}>
+        <TabHeader title={trip.name} subtitle={`${tripRange(trip) ? `${tripRange(trip)} · ` : ""}${trip.numDays} ${trip.numDays === 1 ? "day" : "days"}`} />
+        <WeightCard total={total} limit={trip.weightLimitLbs} />
 
-        <View className="h-px bg-[#dde3dd]" />
-
-        {trip && <Layers trip={trip} items={items} />}
-
-        <Text className="text-xl font-bold text-[#1a3d32]">Not packed yet</Text>
-        <View className="gap-3 rounded-xl bg-white px-5 py-4">
-          {loadingItems || itemsError || unpackedItems.length === 0 ? (
-            <Text className="text-lg text-[#5b7568]">
-              {loadingItems
-                ? "Loading items…"
-                : itemsError
-                  ? itemsError
-                  : "No unpacked items"}
-            </Text>
-          ) : (
-            <>
-              <View className="flex-row flex-wrap gap-2">
-                {unpackedItems.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${itemLabel(item)}, tap to place`}
-                    onPress={() => setSelectedId(item.id === selectedId ? null : item.id)}
-                    className={`rounded-full px-4 py-2 active:opacity-70 ${
-                      item.id === selectedId
-                        ? "border-2 border-[#1a7259] bg-[#dfece3]"
-                        : "bg-[#eef3ee]"
-                    }`}
-                  >
-                    <Text className="text-base text-[#1a3d32]">{itemLabel(item)}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Text className="text-sm text-[#6b8577]">
-                Tap an item to place it yourself, or let auto-pack do it.
-              </Text>
-            </>
-          )}
-        </View>
-        {trip && selectedId && (
-          <MovePicker
-            itemName={itemLabel(unpackedItems.find((i) => i.id === selectedId) ?? { name: "item", quantity: 1 })}
-            current={null}
-            trip={trip}
-            onPick={placeItem}
-            onCancel={() => setSelectedId(null)}
-            error={placeError}
-          />
-        )}
-
-        <Pressable
-          className="gap-2 rounded-3xl border border-[#b9d6c3] bg-[#dfece3] p-5 active:opacity-80"
-          disabled={!tripId}
-          onPress={() =>
-            tripId &&
-            router.navigate({
-              pathname: "/screens/takephoto",
-              params: { tripId },
-            })
-          }
-        >
-          <Text className="text-xl font-bold text-[#1a3d32]">
-            + Add items from a photo
-          </Text>
-          <Text className="text-lg leading-7 text-[#5b7568]">
-            Confirm item, size (e.g. XL) and quantity. Space in the suitcase
-            updates automatically.
-          </Text>
-          <Pressable
-            className="active:opacity-70"
-            disabled={!tripId}
-            onPress={() =>
-              tripId &&
-              router.push({
-                pathname: "/screens/confirmitem",
-                params: { tripId },
-              })
-            }
-          >
-            <Text className="text-lg text-[#1a7259] underline">
-              Or enter item details
-            </Text>
-          </Pressable>
-        </Pressable>
-
-        <Text className="text-base text-[#6b8577]">
-          Items are placed for you. Adjust only if needed.
-        </Text>
-
-        <View className="gap-3 rounded-xl bg-white px-5 py-4">
-          <View className="flex-row items-center">
-            <Text className="text-base text-[#1a3d32]">Weight</Text>
-            <Text className="ml-4 flex-1 text-xs font-semibold uppercase tracking-[1px] text-[#6b8577]">
-              Live item total
-            </Text>
-            <Text className="text-base text-[#1a3d32]">
-              {totalWeightLb.toFixed(1)} / {weightLimitLb} lb
-            </Text>
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1 }}>
+              <T w={700} size={16} accessibilityRole="header">In your suitcase</T>
+              {items.length > 0 && <T size={12} color={C.muted}>Tap to move, or hold and drag</T>}
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setGuideOpen(true)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 5, minHeight: 32 }}>
+              <Info size={16} color={C.primaryText} />
+              <T w={600} size={13.5} color={C.primaryText}>See carry-on diagram</T>
+            </Pressable>
           </View>
-          <View className="h-2 overflow-hidden rounded-full bg-[#eee]">
-            <View
-              className="h-full rounded-full bg-[#bf8f3a]"
-              style={{ width: `${weightPercent}%` }}
-            />
-          </View>
+          <Suitcase trip={trip} items={items} marks={marks} onItemPress={setSelected} draggable />
         </View>
 
-        {packError && (
-          <Text className="text-center text-base text-[#8a5a1c]">
-            {packError}
-          </Text>
+        {items.length === 0 ? (
+          <View style={{ backgroundColor: C.card, borderRadius: 14, padding: 16, gap: 4 }}>
+            <T w={600} size={15}>Nothing here yet</T>
+            <T size={14} color={C.muted}>Take a photo of each thing you’re bringing, or type it in.</T>
+          </View>
+        ) : unpacked.length > 0 ? (
+          <NotPackedZone>
+            <T w={700} size={16} accessibilityRole="header">
+              Not packed <T w={500} size={16} color={C.muted}>· {unpacked.length}</T>
+            </T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {unpacked.map((i) => (
+                <Draggable key={i.id} item={i}>
+                  <ItemChip item={i} dashed onPress={() => setSelected(i)} />
+                </Draggable>
+              ))}
+            </View>
+          </NotPackedZone>
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Check size={18} color={C.primaryText} strokeWidth={2.4} />
+            <T w={600} size={14} color={C.primaryText}>Everything is packed</T>
+          </View>
         )}
-        <Pressable
-          className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          disabled={packing || !uid || !tripId}
-          onPress={packAndRehearse}
-        >
-          <Text className="text-xl font-bold text-white">
-            {packing ? "Packing…" : "Auto-pack & rehearse"}
-          </Text>
-        </Pressable>
+        {actionError && <T size={14} color={C.danger}>{actionError}</T>}
       </ScrollView>
 
-      <Nav active="pack" tripId={tripId} />
+      {undo && (
+        <View accessibilityLiveRegion="polite" style={{ marginHorizontal: 20, marginBottom: 10, backgroundColor: C.ink, borderRadius: 14, paddingLeft: 16, paddingRight: 6, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <T size={14} color="#FFFFFF" style={{ flex: 1, lineHeight: 19 }}>{undo.message}</T>
+          {undo.previous.length > 0 && (
+            <Pressable accessibilityRole="button" onPress={doUndo} style={{ height: 40, paddingHorizontal: 12, justifyContent: "center" }}>
+              <T w={700} size={14} color={C.mint}>Undo</T>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }}>
+        {dragging ? (
+          <UnpackTarget />
+        ) : (
+        <>
+        <T w={600} size={13} color={C.label} accessibilityRole="header">Add an item</T>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <AddTile
+            label="Take photo"
+            a11yLabel="Add an item: take a photo"
+            icon={<Camera size={20} color={C.primaryText} />}
+            onPress={() => router.navigate({ pathname: "/screens/takephoto", params: { tripId } })}
+          />
+          <AddTile
+            label="Type it in"
+            a11yLabel="Add an item: type it in"
+            icon={<PenLine size={20} color={C.primaryText} />}
+            onPress={() => router.navigate({ pathname: "/screens/confirmitem", params: { tripId } })}
+          />
+          <AddTile
+            label="Past items"
+            a11yLabel="Add items from your past trips"
+            icon={<History size={20} color={C.primaryText} />}
+            onPress={() => {
+              setActionError(null);
+              setPastOpen(true);
+            }}
+          />
+        </View>
+        <Button
+          label="Auto-pack"
+          icon={<ArrowDownToLine size={18} color="#FFFFFF" />}
+          onPress={doAutoPack}
+          busy={busy && !selected}
+          disabled={items.length === 0}
+        />
+        </>
+        )}
+      </View>
+      </DragArea>
+      <TabBar active="pack" tripId={tripId} badge={badge} />
+
+      {selected && (
+        <MoveSheet
+          trip={trip}
+          item={items.find((i) => i.id === selected.id) ?? selected}
+          neededFor={neededFor(selected)}
+          busy={busy}
+          error={actionError}
+          onClose={() => {
+            setSelected(null);
+            setActionError(null);
+          }}
+          onMove={(placement) =>
+            run(async () => {
+              await savePlacements(uid!, tripId!, [{ id: selected.id, placement }]);
+              setSelected(null);
+            }, "Couldn't move that item. Please try again.")
+          }
+          onRemove={() =>
+            run(async () => {
+              await removeItems(uid!, tripId!, [selected], activities);
+              setSelected(null);
+            }, "Couldn't remove that item. Please try again.")
+          }
+        />
+      )}
+      {pastOpen && uid && tripId && (
+        <PastItemsSheet
+          uid={uid}
+          tripId={tripId}
+          tripItems={items}
+          busy={busy}
+          error={actionError}
+          onClose={() => {
+            setPastOpen(false);
+            setActionError(null);
+          }}
+          onAdd={(picks) =>
+            run(async () => {
+              await addPastItems(uid, tripId, picks);
+              setPastOpen(false);
+              showUndo({ message: `Added ${picks.length} ${picks.length === 1 ? "item" : "items"} to Not packed`, previous: [] }, []);
+            }, "Couldn't add those items. Please try again.")
+          }
+        />
+      )}
+      {guideOpen && (
+        <BagGuide
+          hasFront={trip.compartments.some((c) => c.id === "front")}
+          busy={busy}
+          onClose={() => setGuideOpen(false)}
+          onToggleFront={(on) =>
+            run(
+              () =>
+                setFrontPocket(
+                  uid!,
+                  trip,
+                  on,
+                  items.filter((i) => i.placement?.compartmentId === "front").map((i) => i.id),
+                ),
+              "Couldn't update your bag. Please try again.",
+            )
+          }
+        />
+      )}
     </SafeAreaView>
+  );
+}
+
+/** "Not packed" list doubles as a drop zone: drop an item here to take it out of the bag. */
+function NotPackedZone({ children }: { children: React.ReactNode }) {
+  const { ref, active } = useDropZone("unpacked-list", null);
+  return (
+    <View ref={ref} collapsable={false} style={{ gap: 8, borderRadius: 12, padding: active ? 8 : 0, margin: active ? -8 : 0, backgroundColor: active ? C.mint : "transparent" }}>
+      {children}
+    </View>
+  );
+}
+
+/** Shown in place of the Add/Auto-pack buttons while dragging, so "unpack" is always reachable. */
+function UnpackTarget() {
+  const { ref, active } = useDropZone("unpacked-bar", null);
+  return (
+    <View
+      ref={ref}
+      collapsable={false}
+      style={{ height: 164, borderRadius: 14, borderWidth: 2, borderStyle: "dashed", borderColor: active ? C.primary : C.dashed, backgroundColor: active ? C.mint : C.card, alignItems: "center", justifyContent: "center", gap: 6 }}
+    >
+      <PackageOpen size={24} color={C.primaryText} />
+      <T w={700} size={15} color={C.primaryText}>Drop here to unpack</T>
+      <T size={13} color={C.muted}>It goes back to “Not packed”</T>
+    </View>
+  );
+}
+
+/** One of the three "Add an item" choices: icon above a short label so all three fit on a phone. */
+function AddTile({ label, a11yLabel, icon, onPress }: { label: string; a11yLabel: string; icon: React.ReactNode; onPress: () => void }) {
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      onPress={onPress}
+      style={{ flex: 1, height: 64, borderRadius: 14, borderWidth: 1.5, borderColor: C.primary, backgroundColor: C.card, alignItems: "center", justifyContent: "center", gap: 4 }}
+    >
+      {icon}
+      <T w={600} size={13.5} color={C.primaryText}>{label}</T>
+    </Press>
   );
 }

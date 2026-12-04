@@ -131,7 +131,8 @@ export async function savePlacements(
   tripId: string,
   placements: {
     id: string;
-    placement: { compartmentId: string; layer: number };
+    /** null = take it out of the bag (used by Undo). */
+    placement: { compartmentId: string; layer: number } | null;
   }[],
 ): Promise<void> {
   const batch = writeBatch(db);

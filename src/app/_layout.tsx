@@ -8,11 +8,18 @@ import {
   ThemeProvider,
   useSegments,
 } from "expo-router";
+import {
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
+  useFonts,
+} from "@expo-google-fonts/ibm-plex-sans";
 import * as SplashScreen from "expo-splash-screen";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useColorScheme } from "react-native";
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
-import { LogoutButton } from "./components/logout-button";
 import { useAuthUser } from "@/hooks/use-auth-user";
 
 SplashScreen.preventAutoHideAsync();
@@ -20,6 +27,13 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const { user, ready } = useAuthUser();
+  // IBM Plex Sans for the whole app. (Added with help from Claude, Anthropic.)
+  const [fontsLoaded] = useFonts({
+    IBMPlexSans_400Regular,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_700Bold,
+  });
   const segments = useSegments() as string[];
   const section = segments[0];
   const screen = segments[1];
@@ -38,15 +52,16 @@ export default function RootLayout() {
         ? "/screens"
         : null;
 
-  if (!ready) return null;
+  if (!ready || !fontsLoaded) return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" options={{ animation: "slide_from_left" }} />
         {/* Bottom-nav tabs switch instantly instead of sliding. */}
-        {["trips", "pack", "dayplan", "airport"].map((name) => (
+        {["trips", "pack", "dayplan", "rehearse"].map((name) => (
           <Stack.Screen
             key={name}
             name={`screens/${name}`}
@@ -54,8 +69,8 @@ export default function RootLayout() {
           />
         ))}
       </Stack>
-      {user && !isAuthPage && section === "screens" && <LogoutButton />}
       {redirect && <Redirect href={redirect} />}
     </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

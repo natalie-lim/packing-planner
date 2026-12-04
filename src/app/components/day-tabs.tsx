@@ -3,12 +3,14 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 type Props = {
   days: number[];
+  /** Tab text for day n, e.g. "Fri 12". Defaults to "Day n". */
+  label?: (day: number) => string;
   day: number;
   onSelect: (day: number) => void;
 };
 
 /** Day tabs: up to 5 share the width; more scroll sideways with a subtle scroll bar. */
-export function DayTabs({ days, day, onSelect }: Props) {
+export function DayTabs({ days, day, onSelect, label = (d) => `Day ${d}` }: Props) {
   const scrolls = days.length > 5;
   const [viewWidth, setViewWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
@@ -18,23 +20,24 @@ export function DayTabs({ days, day, onSelect }: Props) {
     <Pressable
       key={d}
       onPress={() => onSelect(d)}
-      className={`items-center rounded-2xl py-3 ${scrolls ? "px-6" : "flex-1"} ${
-        d === day ? "bg-[#1a7259]" : ""
+      accessibilityRole="tab"
+      accessibilityState={{ selected: d === day }}
+      className={`h-10 items-center justify-center rounded-[9px] ${scrolls ? "px-5" : "flex-1"} ${
+        d === day ? "bg-white" : ""
       }`}
     >
       <Text
-        className={`text-lg ${
-          d === day ? "font-bold text-white" : "text-[#6b8577]"
-        }`}
+        style={{ fontFamily: d === day ? "IBMPlexSans_700Bold" : "IBMPlexSans_500Medium" }}
+        className={`text-[14px] ${d === day ? "text-[#23423A]" : "text-[#4A6158]"}`}
       >
-        Day {d}
+        {label(d)}
       </Text>
     </Pressable>
   ));
 
   if (!scrolls) {
     return (
-      <View className="flex-row rounded-3xl bg-[#e3e8e2] p-1.5">{tabs}</View>
+      <View accessibilityRole="tablist" className="flex-row gap-1 rounded-xl bg-[#E6EAE6] p-1">{tabs}</View>
     );
   }
 
@@ -55,8 +58,8 @@ export function DayTabs({ days, day, onSelect }: Props) {
         onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
         onContentSizeChange={(w) => setContentWidth(w)}
         onScroll={(e) => setScrollX(e.nativeEvent.contentOffset.x)}
-        className="grow-0 rounded-3xl bg-[#e3e8e2]"
-        contentContainerClassName="gap-1 p-1.5"
+        className="grow-0 rounded-xl bg-[#E6EAE6]"
+        contentContainerClassName="gap-1 p-1"
       >
         {tabs}
       </ScrollView>

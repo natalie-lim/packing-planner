@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { photoToDraft } from "@/lib/photoToDraft";
+import { FlowHeader } from "@/ui/header";
 
 const CORNER = "absolute h-8 w-8 border-[#1a7259]";
 
@@ -31,6 +32,7 @@ export default function TakePhotoScreen() {
         pathname: "/screens/confirmitem",
         params: {
           tripId,
+          photoUri,
           name: draft.name,
           category: draft.category,
           quantity: String(draft.quantity),
@@ -70,20 +72,10 @@ export default function TakePhotoScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-[#dfece3]" edges={["top", "bottom"]}>
-      <View className="flex-1 bg-[#dfece3] p-5">
-        <View className="flex-row items-center gap-4">
-          <Pressable
-            onPress={() => router.back()}
-            className="h-12 w-12 items-center justify-center rounded-xl bg-[#f4f8f4] active:opacity-70"
-          >
-            <Text className="text-2xl text-[#1a3d32]">‹</Text>
-          </Pressable>
-          <Text className="text-3xl font-bold text-[#1a3d32]">
-            Take a photo
-          </Text>
-        </View>
+      <View className="flex-1 bg-[#dfece3] px-5 pb-5 pt-1">
+        <FlowHeader title="Take a photo" />
 
-        <View className="mt-6 flex-1 items-center justify-center overflow-hidden rounded-3xl bg-[#cce6d3]">
+        <View className="mt-3 flex-1 items-center justify-center overflow-hidden rounded-3xl bg-[#cce6d3]">
           {photoUri ? (
             <Image
               source={{ uri: photoUri }}
@@ -104,7 +96,7 @@ export default function TakePhotoScreen() {
             />
           ) : permission && !permission.granted ? (
             <View className="items-center gap-4 px-8">
-              <Text className="text-center text-lg text-[#1a3d32]">
+              <Text className="text-center text-lg text-[#1a3d32]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>
                 {permission.canAskAgain
                   ? "Camera access is needed to photograph items."
                   : "Camera access is turned off. Enable it in Settings, or choose from your gallery."}
@@ -114,7 +106,7 @@ export default function TakePhotoScreen() {
                   onPress={requestPermission}
                   className="rounded-2xl bg-[#1a7259] px-6 py-3 active:opacity-80"
                 >
-                  <Text className="text-base font-bold text-white">
+                  <Text className="text-base text-white" style={{ fontFamily: "IBMPlexSans_700Bold" }}>
                     Allow camera
                   </Text>
                 </Pressable>
@@ -137,7 +129,7 @@ export default function TakePhotoScreen() {
                 className={`${CORNER} bottom-4 right-4 border-b-2 border-r-2`}
               />
               {showCamera && (
-                <Text className="rounded-lg bg-black/30 px-3 py-1 text-lg text-white">
+                <Text className="rounded-lg bg-black/30 px-3 py-1 text-lg text-white" style={{ fontFamily: "IBMPlexSans_400Regular" }}>
                   Fit one item in the frame
                 </Text>
               )}
@@ -148,7 +140,7 @@ export default function TakePhotoScreen() {
         {photoUri ? (
           <View className="gap-3 pb-2 pt-6">
             {error && (
-              <Text className="text-center text-base text-[#8a5a1c]">
+              <Text className="text-center text-base text-[#8a5a1c]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>
                 {error}
               </Text>
             )}
@@ -168,7 +160,7 @@ export default function TakePhotoScreen() {
               {analyzing ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text className="text-lg font-bold text-white">
+                <Text className="text-lg text-white" style={{ fontFamily: "IBMPlexSans_700Bold" }}>
                   {error ? "Enter manually" : "Use this photo"}
                 </Text>
               )}
@@ -180,7 +172,7 @@ export default function TakePhotoScreen() {
               }}
               className="items-center active:opacity-70"
             >
-              <Text className="text-base text-[#5b7568]">Retake</Text>
+              <Text className="text-base text-[#5b7568]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>Retake</Text>
             </Pressable>
           </View>
         ) : (
@@ -194,14 +186,25 @@ export default function TakePhotoScreen() {
             >
               <View className="h-16 w-16 rounded-full bg-[#1a7259]" />
             </Pressable>
-            <Text className="text-base font-bold text-[#1a7259]">
+            <Text className="text-base text-[#1a7259]" style={{ fontFamily: "IBMPlexSans_700Bold" }}>
               Take photo
             </Text>
-            <Pressable onPress={pickFromGallery} className="active:opacity-70">
-              <Text className="text-base text-[#5b7568]">
-                Choose from gallery
-              </Text>
-            </Pressable>
+            <View className="flex-row gap-6">
+              <Pressable accessibilityRole="button" onPress={pickFromGallery} className="min-h-11 justify-center active:opacity-70">
+                <Text className="text-base text-[#2f5c48]" style={{ fontFamily: "IBMPlexSans_600SemiBold" }}>
+                  Choose from gallery
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.replace({ pathname: "/screens/confirmitem", params: { tripId } })}
+                className="min-h-11 justify-center active:opacity-70"
+              >
+                <Text className="text-base text-[#2f5c48]" style={{ fontFamily: "IBMPlexSans_600SemiBold" }}>
+                  Type it instead
+                </Text>
+              </Pressable>
+            </View>
           </View>
         )}
       </View>

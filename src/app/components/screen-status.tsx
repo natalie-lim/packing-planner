@@ -9,9 +9,9 @@ export function ScreenStatus({ error }: { error: string | null }) {
       <View className="flex-1 items-center justify-center gap-4 px-6">
         {error ? (
           <>
-            <Text className="text-center text-lg text-[#8a5a1c]">{error}</Text>
+            <Text className="text-center text-lg text-[#8a5a1c]" style={{ fontFamily: "IBMPlexSans_400Regular" }}>{error}</Text>
             <Pressable onPress={() => router.back()} className="active:opacity-70">
-              <Text className="text-lg text-[#1a7259] underline">Go back</Text>
+              <Text className="text-lg text-[#1a7259] underline" style={{ fontFamily: "IBMPlexSans_400Regular" }}>Go back</Text>
             </Pressable>
           </>
         ) : (

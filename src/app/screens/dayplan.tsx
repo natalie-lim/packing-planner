@@ -1,10 +1,14 @@
+// Plan: moments for each day, the items they need, and whether those are reachable.
+// (Redesigned with help from Claude, Anthropic.)
 import { router, useLocalSearchParams } from "expo-router";
+import { ChevronRight, Plus } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTrip } from "@/hooks/use-trip";
-import { isBuried } from "@/lib/placement";
+import { dayLabel } from "@/lib/dates";
+import { buildMoments, issueCount } from "@/lib/rehearse";
 import {
   addActivity,
   deleteActivity,
@@ -12,9 +16,13 @@ import {
   updateActivity,
   type Activity,
 } from "@/services/activities";
+import { TabHeader } from "@/ui/header";
+import { ItemChip, type Mark } from "@/ui/suitcase";
+import { TabBar } from "@/ui/tabbar";
+import { T } from "@/ui/text";
+import { C } from "@/ui/theme";
 import { ActivityModal } from "../components/activity-modal";
 import { DayTabs } from "../components/day-tabs";
-import { Nav } from "../components/nav";
 import { ScreenStatus } from "../components/screen-status";
 
 export default function DayPlanScreen() {
@@ -29,7 +37,8 @@ export default function DayPlanScreen() {
   if (!trip) return <ScreenStatus error={loading ? null : error} />;
 
   const itemIds = items.map((i) => i.id);
-  const entries = activities.filter((a) => a.day === day);
+  const moments = buildMoments(trip, items, activities);
+  const today = moments.filter((m) => m.activity?.day === day);
   const days = Array.from({ length: trip.numDays }, (_, i) => i + 1);
 
   const close = () => {
@@ -52,11 +61,7 @@ export default function DayPlanScreen() {
     }
   };
 
-  const save = (value: {
-    title: string;
-    slot: Activity["slot"];
-    itemIds: string[];
-  }) =>
+  const save = (value: { title: string; slot: Activity["slot"]; itemIds: string[] }) =>
     run(() => {
       if (!uid || !tripId) throw new Error("Not ready");
       return editing && editing !== "new"
@@ -65,114 +70,75 @@ export default function DayPlanScreen() {
     });
 
   return (
-    <SafeAreaView className="flex-1 bg-[#f4f6f3]" edges={["top", "bottom"]}>
-      <ScrollView contentContainerClassName="gap-5 px-6 pb-6 pt-4">
-        <View className="gap-1">
-          <Text className="text-xs font-semibold uppercase tracking-[2px] text-[#6b8577]">
-            Packing planner
-          </Text>
-          <Text className="mt-2 text-base text-[#6b8577]">
-            {trip.name} · {trip.numDays} {trip.numDays === 1 ? "day" : "days"}
-          </Text>
-          <Text className="text-5xl font-bold text-[#1a3d32]">Trip plan</Text>
-        </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["top"]}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 }}>
+        <TabHeader title="Plan" subtitle="Add the moments that matter. Skip the rest." />
+        <DayTabs days={days} day={day} onSelect={setDay} label={(d) => dayLabel(trip, d)} />
 
-        <View className="h-px bg-[#dde3dd]" />
-
-        <DayTabs days={days} day={day} onSelect={setDay} />
-
-        <View className="gap-4">
-          {entries.length === 0 && (
-            <View className="rounded-xl bg-white px-5 py-4">
-              <Text className="text-lg text-[#5b7568]">
-                Nothing planned for day {day} yet.
-              </Text>
+        <View style={{ gap: 10 }}>
+          {today.length === 0 && (
+            <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16 }}>
+              <T size={14.5} color={C.muted}>Nothing planned for {dayLabel(trip, day)} yet.</T>
             </View>
           )}
-
-          {entries.map((a, idx) => {
-            const night = a.slot === "night";
-            const needed = items.filter((i) => a.itemIds.includes(i.id));
-            const hard = needed.filter((i) => isBuried(i.placement, trip));
+          {today.map((m) => {
+            const a = m.activity!;
+            const marks: Record<string, Mark> = Object.fromEntries(m.buried.map((i) => [i.id, "buried" as Mark]));
             return (
-              <View key={a.id} className="flex-row gap-3">
-                <View className="w-2 items-center">
-                  <View className="mt-8 h-2 w-2 rounded-full bg-[#2a7f5f]" />
-                  {idx < entries.length - 1 && (
-                    <View className="-mb-4 w-px flex-1 bg-[#2a7f5f]" />
+              <Pressable
+                key={a.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${slotLabel(a.slot)}: ${a.title}. ${m.status}. Tap to edit.`}
+                onPress={() => setEditing(a)}
+                style={{ backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 10 }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
+                  <T w={600} size={12.5} color={C.muted} style={{ width: 70 }}>{slotLabel(a.slot)}</T>
+                  <T w={600} size={16} style={{ flex: 1 }}>{a.title}</T>
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingLeft: 80 }}>
+                  {m.needed.length === 0 ? (
+                    <T size={13} color={C.muted}>No items yet · tap to add</T>
+                  ) : (
+                    m.needed.map((i) => <ItemChip key={i.id} item={i} mark={marks[i.id]} dashed={!i.placement} />)
                   )}
                 </View>
-                <Pressable
-                  onPress={() => setEditing(a)}
-                  className={`flex-1 gap-1.5 rounded-3xl p-5 active:opacity-80 ${
-                    night ? "bg-[#1a3d32]" : "bg-white"
-                  }`}
-                >
-                  <Text
-                    className={`text-base ${night ? "text-[#a9c4b5]" : "text-[#6b8577]"}`}
-                  >
-                    {slotLabel(a.slot)}
-                  </Text>
-                  <Text
-                    className={`text-2xl font-bold ${night ? "text-white" : "text-[#1a3d32]"}`}
-                  >
-                    {a.title}
-                  </Text>
-                  <Text
-                    className={`text-base ${night ? "text-[#d3e6d8]" : "text-[#5b7568]"}`}
-                  >
-                    {needed.length > 0
-                      ? needed.map((i) => i.name).join(" · ")
-                      : "No items yet · tap to add"}
-                  </Text>
-                  {hard.length > 0 && (
-                    <View className="mt-2 self-start rounded-lg bg-[#f5dfb3] px-3 py-1.5">
-                      <Text className="text-base font-bold text-[#8a5a1c]">
-                        ! {hard.length}{" "}
-                        {hard.length === 1 ? "item" : "items"} hard to reach
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              </View>
+                {m.hasIssue && (
+                  <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 80, gap: 8 }}>
+                    <T w={600} size={13} color={C.warnText} style={{ flex: 1 }}>{m.status}</T>
+                    <Pressable
+                      accessibilityRole="link"
+                      onPress={() => router.navigate({ pathname: "/screens/moment", params: { tripId, key: m.key } })}
+                      hitSlop={8}
+                      style={{ flexDirection: "row", alignItems: "center", minHeight: 32 }}
+                    >
+                      <T w={600} size={13} color={C.primaryText}>Rehearse</T>
+                      <ChevronRight size={15} color={C.primaryText} />
+                    </Pressable>
+                  </View>
+                )}
+              </Pressable>
             );
           })}
-
           <Pressable
+            accessibilityRole="button"
             onPress={() => setEditing("new")}
-            className="ml-5 items-center rounded-2xl bg-[#e3e8e2] py-5 active:opacity-70"
+            style={{ height: 48, borderRadius: 14, borderWidth: 1.5, borderStyle: "dashed", borderColor: C.dashed, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}
           >
-            <Text className="text-lg text-[#5b7568]">+ Add activity</Text>
+            <Plus size={18} color={C.primaryText} />
+            <T w={600} size={15} color={C.primaryText}>Add a moment</T>
           </Pressable>
         </View>
-
-        <Text className="text-base leading-6 text-[#6b8577]">
-          Pick the items each activity needs. Auto-pack keeps what you need
-          soonest easiest to reach.
-        </Text>
-
-        <Pressable
-          className="items-center rounded-3xl bg-[#1a7259] py-5 active:opacity-80"
-          onPress={() =>
-            router.navigate({
-              pathname: "/screens/reachability",
-              params: { tripId, day: String(day) },
-            })
-          }
-        >
-          <Text className="text-xl font-bold text-white">
-            See what&apos;s buried on day {day}
-          </Text>
-        </Pressable>
       </ScrollView>
 
-      <Nav active="plan" tripId={tripId} />
+      <TabBar active="plan" tripId={tripId} badge={issueCount(moments)} />
 
       {editing && (
         <ActivityModal
           key={editing === "new" ? "new" : editing.id}
           initial={editing === "new" ? undefined : editing}
           items={items}
+          trip={trip}
           saving={saving}
           error={saveError}
           onSave={save}

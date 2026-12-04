@@ -8,6 +8,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  writeBatch,
   type DocumentSnapshot,
   type Unsubscribe,
 } from "firebase/firestore";
@@ -26,6 +27,8 @@ export type Trip = {
   id: string;
   name: string;
   numDays: number;
+  /** Leave date, "YYYY-MM-DD" (local). Older trips have none. */
+  startDate?: string | null;
   weightLimitLbs: number;
   totalWeightLbs: number;
   compartments: Compartment[];
@@ -36,6 +39,7 @@ export type Trip = {
 export type NewTrip = {
   name: string;
   numDays: number;
+  startDate?: string | null;
   weightLimitLbs: number;
   compartments?: Compartment[];
 };
@@ -54,6 +58,7 @@ const toTrip = (document: DocumentSnapshot): Trip => {
     id: document.id,
     name: data.name ?? "Trip",
     numDays: data.numDays ?? 1,
+    startDate: data.startDate ?? null,
     weightLimitLbs: data.weightLimitLbs ?? 0,
     totalWeightLbs: data.totalWeightLbs ?? 0,
     compartments: data.compartments ?? DEFAULT_COMPARTMENTS,
@@ -68,6 +73,7 @@ export async function createTrip(uid: string, input: NewTrip): Promise<string> {
   await setDoc(tripRef, {
     name: input.name.trim(),
     numDays: Math.max(1, Math.round(input.numDays)),
+    startDate: input.startDate ?? null,
     weightLimitLbs: Math.max(0, input.weightLimitLbs),
     totalWeightLbs: 0,
     compartments: input.compartments ?? DEFAULT_COMPARTMENTS,
@@ -125,4 +131,53 @@ export function subscribeTrip(
     (snap) => onTrip(snap.exists() ? toTrip(snap) : null),
     onError,
   );
+}
+
+/**
+ * Turns the front pocket on or off for a trip ("My bag has a front pocket").
+ * Turning it off moves anything packed there into the lid pocket.
+ * (Added with help from Claude, Anthropic.)
+ */
+export async function setFrontPocket(
+  uid: string,
+  trip: Trip,
+  on: boolean,
+  itemIdsInFront: string[],
+): Promise<void> {
+  const others = trip.compartments.filter((c) => c.id !== "front");
+  const compartments = on
+    ? [...others, { id: "front", label: "Front pocket" }]
+    : others;
+  const tripRef = doc(tripsCollection(uid), trip.id);
+  const batch = writeBatch(db);
+  batch.update(tripRef, { compartments, updatedAt: serverTimestamp() });
+  if (!on) {
+    const target = others.some((c) => c.id === "lid")
+      ? { compartmentId: "lid", layer: 1 }
+      : {
+          compartmentId: "main",
+          layer: others.find((c) => c.id === "main")?.layers?.length ?? 1,
+        };
+    for (const id of itemIdsInFront) {
+      batch.update(doc(tripRef, "items", id), { placement: target });
+    }
+  }
+  await batch.commit();
+}
+
+/**
+ * Deletes a trip and everything in it (items and moments).
+ * Firestore doesn't delete subcollections on its own, so they go in the same batch.
+ * (Added with help from Claude, Anthropic.)
+ */
+export async function deleteTrip(uid: string, tripId: string): Promise<void> {
+  const tripRef = doc(tripsCollection(uid), tripId);
+  const [items, activities] = await Promise.all([
+    getDocs(collection(tripRef, "items")),
+    getDocs(collection(tripRef, "activities")),
+  ]);
+  const batch = writeBatch(db);
+  for (const d of [...items.docs, ...activities.docs]) batch.delete(d.ref);
+  batch.delete(tripRef);
+  await batch.commit();
 }
