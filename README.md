@@ -332,3 +332,9 @@ app.json           Expo app configuration
 ## Additional backend documentation
 
 See `BACKEND.md` for the architecture, Firestore schema, data flow, and backend setup summary.
+
+## AI use and code attribution
+
+- **Claude Code (Anthropic)** was used throughout development of the app: screens, Firebase services, the Cloud Function, auto-pack logic, and the README's setup sections.
+- **Claude (Anthropic)** helped write later features, marked in the code with comments like "(Written with help from Claude, Anthropic.)"
+- **Reused code:** the project started from Expo's `create-expo` template.
